@@ -60,7 +60,7 @@ export function yearOf(value) {
 }
 
 /**
- * Formats one value the way OpenBQ's table does.
+ * Formats one value for the table.
  * `options`: { formatterFn, decimalPlaces, prefix, suffix, locale, decimals, abbreviate, emptyValue }.
  * `abbreviate` shows numbers without a formatterFn of their own like `compact`.
  */
@@ -110,7 +110,7 @@ export function titleCase(text) {
     .replace(/(^|[\s_\-/(])(\p{L})/gu, (_, sep, letter) => `${sep}${letter.toUpperCase()}`);
 }
 
-/** `revenue_growth` -> `Revenue Growth`, the default header OpenBQ shows. */
+/** `revenue_growth` -> `Revenue Growth`, the default header. */
 export function headerFromField(field) {
   return titleCase(String(field).replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"));
 }

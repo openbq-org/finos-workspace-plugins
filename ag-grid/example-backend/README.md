@@ -7,9 +7,9 @@ backend. It is not a plugin backend (a package's `backend/`, which widgets call 
 depend on it: the package is built from `../src/` only, and Workspace's API calls this server for
 the browser, as it calls any connection.
 
-## OpenBQ's table examples
+## Table configuration examples
 
-The examples of OpenBQ Workspace's AgGrid table page, as widgets of type `aggrid-table` with their
+Examples of the table configuration, as widgets of type `aggrid-table` with their
 configuration in `data["aggrid-table"]` ([ag_table_chart.py](ag_table_chart.py)), in the category
 *AgGrid table chart examples*.
 

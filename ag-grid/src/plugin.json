@@ -189,7 +189,7 @@
       {
         "id": "table",
         "name": "AgGrid table",
-        "description": "A backend's rows in AgGrid with OpenBQ's table configuration, row groups, pivot, calculated columns and charts.",
+        "description": "A backend's rows in AgGrid with formats, render functions, hover cards, sparklines, row groups, pivot, calculated columns and charts.",
         "category": "Data",
         "handles": [
           {

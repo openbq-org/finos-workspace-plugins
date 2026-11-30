@@ -1,6 +1,5 @@
 /*
- * OpenBQ's table configuration (`data.table` in an OpenBQ widgets.json, `data["aggrid-table"]` here)
- * as AG Grid column definitions. Formatting, styles and clicks read `params.context`, which the
+ * The table configuration (`data["aggrid-table"]`) as AG Grid column definitions. Formatting, styles and clicks read `params.context`, which the
  * grid shares: { locale, decimals, actions, changes }.
  */
 import { fieldsOf, inferColumnType } from "../infer.js";
@@ -76,7 +75,7 @@ function dateComparator(filterDate, cellValue) {
   return day === filterDate.getTime() ? 0 : day < filterDate.getTime() ? -1 : 1;
 }
 
-/** The OpenBQ data type of a column: its `cellDataType`, else inferred from the rows. */
+/** The data type of a column: its `cellDataType`, else inferred from the rows. */
 function dataTypeOf(def, rows) {
   if (def.cellDataType) return def.cellDataType;
   const values = rows.slice(0, 200).map((r) => (r ? r[def.field] : undefined));
@@ -88,7 +87,7 @@ function dataTypeOf(def, rows) {
   return { numeric: "number", date: "date", boolean: "boolean", string: "text", object: "object", array: "object" }[inferred] ?? "text";
 }
 
-/** A tooltip component (AG Grid ITooltipComp) that shows OpenBQ's hover card. */
+/** A tooltip component (AG Grid ITooltipComp) that shows a hover card. */
 export class HoverCardTooltip {
   init(params) {
     const doc = params.eGridCell?.ownerDocument ?? document;
@@ -293,7 +292,7 @@ function mostlyNumberLike(rows, field) {
   return texts.length > 0 && texts.filter((v) => numberLike(v) !== null).length * 2 > texts.length;
 }
 
-/** One OpenBQ column definition as an AG Grid ColDef. */
+/** One column definition as an AG Grid ColDef. */
 export function toColDef(def, rows, table = {}) {
   const field = def.field;
   const fns = renderFnsOf(def);
@@ -438,7 +437,7 @@ export function changeTrackedColumns(columnsDefs) {
 }
 
 /**
- * The AG Grid column definitions for rows and an OpenBQ table configuration. With `showAll`
+ * The AG Grid column definitions for rows and a table configuration. With `showAll`
  * (the default), fields the rows have and `columnsDefs` does not are shown too.
  */
 export function agTableChartColumnDefs(rows, table = {}) {
