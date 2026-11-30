@@ -170,31 +170,6 @@ cell's value. Workspace applies the new value to the linked group. Server-side a
 match the exact returned column names. SQL result columns can use unique aliases, and SQL widgets
 use a separate parameter from the `sql` or `query` parameter that carries the statement.
 
-### Validate an AG Grid widget catalog
-
-The package includes `assets/widgets.schema.json`, a Draft-07 schema for catalog entries of
-the six AG Grid types. Point the catalog's `$schema` at that file to use it in an editor. It combines
-Workspace's standard widget and parameter schemas with the plugin's `data["<type>"]` and
-JSON response schemas. The schema flags missing SQL statement parameters and GET endpoints
-that need POST for paging.
-
-From this directory, generate the schema or check an existing catalog:
-
-```sh
-npm run --silent schema > widgets.schema.json
-npm run check:widgets -- /path/to/widgets.json
-```
-
-The checker also resolves `groupBy.paramName` and Infinite `requestParams` against the widget's
-declared parameters. The generated file exposes `#/definitions/Response_<type>` for endpoint
-tests and `#/definitions/Response_<type>_streamMessage` for Streaming and Server-side socket
-messages. Workspace's Connections screen continues to use
-its own organization schema and imports the plugin's `data["<type>"]` definitions from the
-manifest. Run the checker to catch AG Grid's full-entry rules before registering a catalog.
-
-The base in `schema/workspace.json` contains the generic plugin widget, parameter and MCP
-definitions from Workspace's schema composer at `c70121c8bd1f62e3dd592615e51c8973fc9142cf`.
-
 ## The table widget (`aggrid-table`)
 
 The endpoint returns the rows in any of these shapes:
@@ -225,8 +200,8 @@ An expression that fails, divides by zero or refers to itself shows `#ERROR`.
 
 A table widget is configured in `data["aggrid-table"]`. The plugin declares the object's schema
 for each widget type (`definition` in `plugin.json`), with a description of every key, which
-Workspace serves as part of the `widgets.json` schema. A backend whose keys or values do not fit sees the problem, with its JSON
-pointer, when it connects. The table, streaming and file widgets take the keys below. The
+Workspace serves as part of the `widgets.json` schema. A backend whose keys or values do not fit
+sees the problem, with its JSON pointer, when it connects. The table, streaming and file widgets take the keys below. The
 streaming widget adds `maxStreamRows` and `streamNewestFirst`. The file widget adds `dataKey` and
 `sheet`. The infinite widget takes `columnsDefs`, `showAll`, `formatterFn`, `emptyValue`,
 `enableCellExpressions` and the row IDs, with columns that have no
