@@ -217,32 +217,36 @@ test("a backend that names the param query gets the query there, and one long te
   }
 });
 
-test("serverSide: the first answer is the first page, and a sort asks the backend with the query and the grid state", async () => {
+test("serverSide: the first answer is the first page, and a sort is AG Grid's request sent with core:data:query", async () => {
   const rows = Array.from({ length: 250 }, (_, i) => ({ id: `T${i}`, qty: i }));
-  const model = makeModel({ data: { schema }, params: { [SQL_PARAM]: "", gridState: "" }, definition: { serverSide: true, pageSize: 50 } });
+  const model = makeModel({ data: { schema }, params: { [SQL_PARAM]: "" }, definition: { serverSide: true, pageSize: 50 } });
   const set = model.set.bind(model);
-  const asked = [];
+  const runs = [];
   model.set = (key, value) => {
     const before = model.values.params;
     set(key, value);
-    if (key !== "params") return;
-    const state = value.gridState ? JSON.parse(value.gridState) : null;
-    if (before.gridState === value.gridState && before[SQL_PARAM] === value[SQL_PARAM]) return;
-    asked.push({ sql: value[SQL_PARAM], state });
-    setTimeout(() => {
-      const sorted = state?.sortModel?.[0]?.sort === "desc" ? [...rows].reverse() : rows;
-      const start = state?.startRow ?? 0;
-      model.push("data", { schema, seq: state?.seq, rowData: sorted.slice(start, state?.endRow ?? 50), rowCount: rows.length });
-    }, 5);
+    if (key !== "params" || before[SQL_PARAM] === value[SQL_PARAM]) return;
+    runs.push(value[SQL_PARAM]);
+    setTimeout(() => model.push("data", { schema, rowData: rows.slice(0, 50), rowCount: rows.length }), 5);
+  };
+  const asked = [];
+  const host = {
+    async invoke(name, message) {
+      if (name !== "core:data:query") return experimental.invoke(name, message);
+      asked.push(message.body);
+      const sorted = message.body.sortModel?.[0]?.sort === "desc" ? [...rows].reverse() : rows;
+      return [{ schema, rowData: sorted.slice(message.body.startRow, message.body.endRow), rowCount: rows.length }, []];
+    },
   };
   const { el, abort } = mount();
   plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal, experimental });
+  await plugin.render({ model, el, signal: abort.signal, experimental: host });
   try {
     el.querySelector(".sx-editor").value = "SELECT id, qty FROM trades";
     el.querySelector(".sx-run").click();
     await settle(300);
-    assert.equal(asked.length, 1, "the run, and no request for the first page");
+    assert.deepEqual(runs, ["SELECT id, qty FROM trades"]);
+    assert.equal(asked.length, 0, "the run, and no request for the first page");
     assert.match(el.querySelector(".sx-status").textContent, /^250 rows, paged on the server/);
     const api = await liveApi(el);
     assert.equal(api.getGridOption("rowModelType"), "serverSide");
@@ -252,8 +256,9 @@ test("serverSide: the first answer is the first page, and a sort asks the backen
     api.applyColumnState({ state: [{ colId: "qty", sort: "desc" }] });
     await settle(400);
     const last = asked.at(-1);
-    assert.equal(last.sql, "SELECT id, qty FROM trades", "every page request carries the query");
-    assert.deepEqual(last.state.sortModel, [{ colId: "qty", sort: "desc" }]);
+    assert.equal("sql" in last, false, "the host adds the query, which is the widget's own param");
+    assert.deepEqual(last.sortModel, [{ colId: "qty", sort: "desc" }]);
+    assert.equal(last.startRow, 0);
     assert.equal(api.getDisplayedRowAtIndex(0)?.data?.id, "T249");
   } finally {
     abort.abort();

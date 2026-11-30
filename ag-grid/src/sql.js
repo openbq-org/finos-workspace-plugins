@@ -1,9 +1,9 @@
 import { renderMarkdown } from "./ag-table-chart/markdown.js";
-import { compactColumnDefs, createGrid, createStateChannel, exportsAllowed, formatNumber, gridOptionsFor, MAX_STATE_TEXT, applyTheme, paintSite, rowsOf, setLicense, STATE_PARAM } from "./grid.js";
+import { compactColumnDefs, createGrid, exportsAllowed, formatNumber, gridOptionsFor, applyTheme, paintSite, rowsOf, setLicense } from "./grid.js";
 import { queryName } from "./names.js";
-import { mountTips, TIPS } from "./tips.js";
 import { PARAM_TYPES, placeholdersOf, savedSqlParams, savedSqlValues, substitute } from "./sqlParams.js";
 import { createDatasource, optionsFor as serverOptionsFor, startColumnsOf } from "./ssrm.js";
+import { queryEndpoint } from "./requests.js";
 
 export const SQL_PARAM = "sql";
 /** The body param that carries the query: `sql`, or `query` for a backend that names it so. */
@@ -26,7 +26,7 @@ export function longTextOf(result) {
   const value = result?.rows?.length === 1 && result.columns.length === 1 ? result.rows[0][0] : null;
   return typeof value === "string" && value.length > LONG_TEXT ? value : null;
 }
-export const MAX_SQL = MAX_STATE_TEXT;
+export const MAX_SQL = 4096;
 export const REFUSAL_GRACE_MS = 1_000;
 const SAVE_MS = 600;
 
@@ -247,7 +247,6 @@ export default {
     let editorHeight = Number.isInteger(saved?.editorHeight) && saved.editorHeight >= 40 && saved.editorHeight <= 2000 ? saved.editorHeight : null;
     if (editorHeight) editor.style.height = `${editorHeight}px`;
     let lastSent = null;
-    let tipsDone = saved?.tipsDone === true;
     const sourceKey = () => JSON.stringify([editor.value, sqlValues]);
 
     let api = null;
@@ -256,7 +255,6 @@ export default {
     let known = [];
     const definition = model.get("definition") || {};
     const serverSide = definition.serverSide === true;
-    const channel = serverSide ? createStateChannel(model) : null;
     let paging = false;
 
     const showMessage = (text, kind) => {
@@ -281,14 +279,14 @@ export default {
 
     /**
      * The server-side grid of a query: the first answer is its first page, and every later page,
-     * sort or filter is a request with the query and the grid state, as the server-side widget sends.
+     * sort or filter is AG Grid's request, which the host sends with the widget's query param.
      */
     const showServerGrid = (data) => {
       api?.destroy();
       gridHost = element("div", "sx-grid");
       output.replaceChildren(gridHost);
       const columns = startColumnsOf(data) ?? [];
-      const datasource = createDatasource({ model, channel, signal, first: data, say: (text) => { if (text) status.textContent = text; } });
+      const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), first: data, say: (text) => { if (text) status.textContent = text; } });
       api = createGrid(gridHost, serverOptionsFor({ model, definition, columnDefs: compactColumnDefs(columns, data.rowData ?? []), datasource }));
       paging = true;
     };
@@ -401,15 +399,11 @@ export default {
         else onData();
         return;
       }
-      if (serverSide && !channel.declared) {
-        showMessage(`A server-side SQL widget declares the ${STATE_PARAM} body parameter too.`, "refused");
-        return;
-      }
       paging = false;
       pending = sql;
       run.disabled = true;
       status.textContent = "Running…";
-      model.set("params", { ...(model.get("params") || {}), [queryParam()]: sql, ...(serverSide ? { [STATE_PARAM]: "" } : {}) });
+      model.set("params", { ...(model.get("params") || {}), [queryParam()]: sql });
       model.save_changes();
     };
 
@@ -429,7 +423,7 @@ export default {
     const save = () => {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
-        model.set("state", { sql: editor.value, sqlParams: sqlDefs, sqlValues, editorHidden, ...(editorHeight ? { editorHeight } : {}), ...(tipsDone ? { tipsDone } : {}) });
+        model.set("state", { sql: editor.value, sqlParams: sqlDefs, sqlValues, editorHidden, ...(editorHeight ? { editorHeight } : {}) });
         model.save_changes();
       }, SAVE_MS);
     };
@@ -636,17 +630,6 @@ export default {
         }
       }).observe(editor);
     }
-    const tipStrip = mountTips(root, {
-      tips: TIPS.sql,
-      model,
-      done: tipsDone,
-      before: paramStrip,
-      onDone: () => {
-        tipsDone = true;
-        save();
-      },
-    });
-    signal.addEventListener("abort", () => tipStrip.destroy());
     setEditorHidden(editorHidden);
     drawParams();
     updateBadge();

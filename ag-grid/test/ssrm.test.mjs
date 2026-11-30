@@ -2,40 +2,36 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { liveApi, makeModel, mount, settle } from "./dom.mjs";
-import { STATE_PARAM } from "../src/grid.js";
 import plugin, { answerOf, createDatasource, optionsFor, PIVOT_SEPARATOR, ssrmRowId } from "../src/ssrm.js";
 
 const columnDefs = [{ field: "id" }, { field: "desk", filter: "agTextColumnFilter" }, { field: "qty", type: "numericColumn" }];
 const rows = Array.from({ length: 250 }, (_, i) => ({ id: `T${i}`, desk: ["FX", "Rates"][i % 2], qty: i }));
 
-function backend(state) {
-  if (state.event?.type !== "getRows") return { columnDefs };
-  const page = rows.slice(state.startRow, state.endRow);
-  return { seq: state.seq, rowData: page, rowCount: rows.length };
+function backend(request) {
+  if (!("startRow" in request)) return { columnDefs };
+  return { rowData: rows.slice(request.startRow, request.endRow), rowCount: rows.length };
 }
 
-function hostModel(values, { refuse = false, answer = backend } = {}) {
-  const model = makeModel({ data: { columnDefs }, params: { [STATE_PARAM]: "" }, ...values });
-  const set = model.set.bind(model);
-  model.requests = [];
-  model.set = (key, value) => {
-    if (key !== "params") return set(key, value);
-    const before = model.values.params;
-    set(key, value);
-    if (before?.[STATE_PARAM] === value[STATE_PARAM]) return;
-    setTimeout(() => {
-      if (refuse) return model.push("params", before);
-      const state = JSON.parse(value[STATE_PARAM]);
-      model.requests.push(state);
-      model.push("data", undefined);
-      setTimeout(() => model.push("data", answer(state)), 5);
-    }, 5);
+function refusal(name, message) {
+  return Object.assign(new Error(message), { name });
+}
+
+function hostOf({ answer = backend, refuse = null } = {}) {
+  const requests = [];
+  const experimental = {
+    async invoke(name, message) {
+      if (name !== "core:data:query") return [{}, []];
+      requests.push(message.body);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (refuse) throw refuse;
+      return [answer(message.body), []];
+    },
   };
-  return model;
+  return { requests, experimental };
 }
 
 test("an answer becomes the rows of a block, or the reason it failed", () => {
-  assert.deepEqual(answerOf({ seq: 2, rowData: [{ a: 1 }], rowCount: 1 }), { seq: 2, success: { rowData: [{ a: 1 }], rowCount: 1 } });
+  assert.deepEqual(answerOf({ rowData: [{ a: 1 }], rowCount: 1 }), { success: { rowData: [{ a: 1 }], rowCount: 1 } });
   assert.deepEqual(answerOf({ rowData: [], pivotResultFields: ["x|y"] }).success.pivotResultFields, ["x|y"]);
   assert.equal(answerOf({ error: "no" }).error, "no");
   assert.match(answerOf({ columnDefs }).error, /no rowData/);
@@ -62,106 +58,61 @@ test("row ids of server-side rows carry their group route", () => {
   assert.equal(getRowId({ api, data: { desk: "FX" }, level: 0, parentKeys: [] }), "FX");
 });
 
-test("each request goes to the endpoint as the gridState body param, and its answer fills the block", async () => {
-  const model = hostModel({ definition: { pageSize: 100 } });
+test("each request goes to the endpoint as the JSON body with core:data:query, and its answer fills the block", async () => {
+  const host = hostOf();
+  const model = makeModel({ data: { columnDefs }, definition: { pageSize: 100 } });
   const { el, abort } = mount();
   plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal });
+  await plugin.render({ model, el, signal: abort.signal, experimental: host.experimental });
   await settle(300);
 
-  assert.ok(model.requests.length >= 1);
-  const first = model.requests[0];
-  assert.equal(first.event.type, "getRows");
+  assert.ok(host.requests.length >= 1);
+  const first = host.requests[0];
   assert.equal(first.startRow, 0);
   assert.equal(first.endRow, 100);
   assert.deepEqual(first.groupKeys, []);
-  assert.ok(first.seq > 1);
+  assert.equal("seq" in first, false);
+  assert.equal("event" in first, false);
   const api = await liveApi(el);
   assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T0");
   assert.equal(el.querySelector(".ag-strip").textContent, "");
+  assert.deepEqual(model.writes.filter(([key]) => key === "params"), []);
 
   api.setFilterModel({ desk: { filterType: "text", type: "equals", filter: "FX" } });
   await settle(300);
-  assert.deepEqual(model.requests.at(-1).filterModel, { desk: { filterType: "text", type: "equals", filter: "FX" } });
-  assert.ok(model.requests.at(-1).seq > first.seq);
-  abort.abort();
-  assert.equal(model.listenerCount("change:params"), 0);
-});
-
-test("after a reload, the stored state of the last session does not stall the first block", async () => {
-  const stored = JSON.stringify({ seq: 1, event: { type: "getRows" }, startRow: 0, endRow: 100, rowGroupCols: [], valueCols: [], pivotCols: [], pivotMode: false, groupKeys: [], filterModel: {}, sortModel: [] });
-  const model = hostModel({ params: { [STATE_PARAM]: stored }, data: { ...backend(JSON.parse(stored)), columnDefs } });
-  const { el, abort } = mount();
-  plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal });
-  await settle(300);
-  assert.ok(model.requests.length >= 1);
-  assert.equal((await liveApi(el)).getDisplayedRowAtIndex(0)?.data?.id, "T0");
+  assert.deepEqual(host.requests.at(-1).filterModel, { desk: { filterType: "text", type: "equals", filter: "FX" } });
+  assert.equal(api.getDisplayedRowAtIndex(0).data.desk, "FX");
   abort.abort();
 });
 
-test("a refused write, a missing param and a late answer fail the request in words", async () => {
+test("a refused query and an error answer fail the block in words", async () => {
   const failures = [];
   const strip = [];
   const params = (request) => ({ request, success: () => failures.push("success"), fail: () => failures.push("fail") });
 
-  const refused = hostModel({}, { refuse: true });
-  const signal = new AbortController().signal;
-  const { createStateChannel } = await import("../src/grid.js");
-  createDatasource({ model: refused, channel: createStateChannel(refused), say: (t) => strip.push(t), signal, graceMs: 10 }).getRows(params({ startRow: 0, endRow: 10 }));
-  await settle(60);
+  const refused = hostOf({ refuse: refusal("unavailable", "the widget's endpoint takes no body, because its method is not POST") });
+  const { queryEndpoint } = await import("../src/requests.js");
+  createDatasource({ query: (body) => queryEndpoint(refused.experimental, body), say: (t) => strip.push(t) }).getRows(params({ startRow: 0, endRow: 10 }));
+  await settle(30);
   assert.deepEqual(failures, ["fail"]);
-  assert.match(strip.at(-1), /refused/);
+  assert.match(strip.at(-1), /method is not POST/);
 
-  const undeclared = makeModel({ params: {} });
-  createDatasource({ model: undeclared, channel: createStateChannel(undeclared), say: (t) => strip.push(t), signal }).getRows(params({}));
-  assert.match(strip.at(-1), /declares no gridState/);
-
-  const silent = makeModel({ params: { [STATE_PARAM]: "" } });
-  createDatasource({ model: silent, channel: createStateChannel(silent), say: (t) => strip.push(t), signal, timeoutMs: 20 }).getRows(params({}));
-  await settle(50);
-  assert.match(strip.at(-1), /No answer in time/);
-  assert.deepEqual(failures, ["fail", "fail", "fail"]);
+  createDatasource({ query: async () => ({ error: "no such desk" }), say: (t) => strip.push(t) }).getRows(params({ startRow: 0, endRow: 10 }));
+  await settle(0);
+  assert.equal(strip.at(-1), "no such desk");
+  assert.deepEqual(failures, ["fail", "fail"]);
 });
 
-test("an answer for another request is not taken for this one", async () => {
-  const model = makeModel({ params: { [STATE_PARAM]: "" } });
-  const { createStateChannel } = await import("../src/grid.js");
-  const got = [];
-  const source = createDatasource({ model, channel: createStateChannel(model, 0), say: () => {}, signal: new AbortController().signal });
-  source.getRows({ request: { startRow: 0, endRow: 1 }, success: (s) => got.push(s), fail: () => got.push("fail") });
-  model.push("data", { seq: 99, rowData: [{ id: "old" }] });
-  await settle(0);
-  assert.deepEqual(got, []);
-  model.push("data", { seq: 1, rowData: [{ id: "new" }], rowCount: 1 });
-  await settle(0);
-  assert.deepEqual(got, [{ rowData: [{ id: "new" }], rowCount: 1 }]);
-});
-
-test("a stale gridState the host pushes back before it applies the new one is not a refusal", async () => {
-  const model = makeModel({ params: { [STATE_PARAM]: "earlier" } });
-  const { createStateChannel } = await import("../src/grid.js");
-  const got = [];
-  const source = createDatasource({ model, channel: createStateChannel(model, 0), say: () => {}, signal: new AbortController().signal, graceMs: 30 });
-  source.getRows({ request: { startRow: 0, endRow: 1 }, success: (s) => got.push(s), fail: () => got.push("fail") });
-  const mine = model.values.params[STATE_PARAM];
-  model.push("params", { [STATE_PARAM]: "earlier" });
-  model.push("params", { [STATE_PARAM]: mine });
-  await settle(60);
-  assert.deepEqual(got, []);
-  model.push("data", { seq: 1, rowData: [{ id: "a" }], rowCount: 1 });
-  await settle(0);
-  assert.deepEqual(got, [{ rowData: [{ id: "a" }], rowCount: 1 }]);
-});
-
-test("a widget without the gridState param says so", async () => {
-  const model = makeModel({ data: { columnDefs }, params: {} });
+test("a widget without core:data:query says why its rows do not load", async () => {
+  const host = hostOf({ refuse: refusal("not_granted", "core:data:query needs the permission core:data:query") });
+  const model = makeModel({ data: { columnDefs } });
   const { el, abort } = mount();
   plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal });
-  await settle();
-  assert.match(el.querySelector(".ag-strip").textContent, /declares no gridState/);
+  await plugin.render({ model, el, signal: abort.signal, experimental: host.experimental });
+  await settle(300);
+  assert.match(el.querySelector(".ag-strip").textContent, /needs the permission core:data:query/);
   abort.abort();
+  await settle(50);
 });
 
 test("a backend that answers rows only: columns from its rows, its first answer as the first block, pivotFields", async () => {
@@ -172,17 +123,18 @@ test("a backend that answers rows only: columns from its rows, its first answer 
   assert.equal(isFirstBlock({ startRow: 0, sortModel: [{ colId: "a", sort: "asc" }] }), false);
   assert.deepEqual(answerOf({ rowData: [], pivotFields: ["a|b"] }).success.pivotResultFields, ["a|b"]);
 
-  const rowsOnly = (state) => ({ seq: state.seq, rowData: rows.slice(state.startRow, state.endRow), rowCount: rows.length });
-  const model = hostModel({ data: { rowData: rows.slice(0, 100), rowCount: rows.length }, config: { pageSize: "50" } }, { answer: rowsOnly });
+  const rowsOnly = (request) => ({ rowData: rows.slice(request.startRow, request.endRow), rowCount: rows.length });
+  const host = hostOf({ answer: rowsOnly });
+  const model = makeModel({ data: { rowData: rows.slice(0, 100), rowCount: rows.length }, config: { pageSize: "50" } });
   const { el, abort } = mount();
   plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal });
+  await plugin.render({ model, el, signal: abort.signal, experimental: host.experimental });
   try {
     await settle(300);
     const api = await liveApi(el);
     assert.deepEqual(api.getColumns().map((c) => c.getColId()), ["id", "desk", "qty"]);
     assert.equal(api.getGridOption("cacheBlockSize"), 50, "the card's page size");
-    assert.equal(model.requests.length, 0, "the first block came from the answer the host already had");
+    assert.equal(host.requests.length, 0, "the first block came from the answer the host already had");
     assert.equal(api.getDisplayedRowAtIndex(0)?.data?.id, "T0");
   } finally {
     abort.abort();
@@ -191,11 +143,12 @@ test("a backend that answers rows only: columns from its rows, its first answer 
 });
 
 test("the AI agent gets the rows the server-side grid has loaded", async () => {
-  const rowsOnly = (state) => ({ seq: state.seq, rowData: rows.slice(state.startRow, state.endRow), rowCount: rows.length });
-  const model = hostModel({ data: { rowData: rows.slice(0, 100), rowCount: rows.length } }, { answer: rowsOnly });
+  const rowsOnly = (request) => ({ rowData: rows.slice(request.startRow, request.endRow), rowCount: rows.length });
+  const host = hostOf({ answer: rowsOnly });
+  const model = makeModel({ data: { rowData: rows.slice(0, 100), rowCount: rows.length } });
   const { el, abort } = mount();
   const exposed = plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal });
+  await plugin.render({ model, el, signal: abort.signal, experimental: host.experimental });
   try {
     await settle(300);
     const ctx = exposed.copilotContext();
@@ -209,14 +162,12 @@ test("the AI agent gets the rows the server-side grid has loaded", async () => {
 });
 
 test("the server-side chart view charts the current page, follows the page, and exports and AI items work on loaded rows", async () => {
-  const rowsOnly = (state) => ({ seq: state.seq, rowData: rows.slice(state.startRow, state.endRow), rowCount: rows.length });
-  const model = hostModel(
-    { data: { rowData: rows.slice(0, 50), rowCount: rows.length }, definition: { pageSize: 50, wsRowIdColumns: ["desk", "id"], chartView: { enabled: true, chartType: "groupedColumn", cellRangeCols: { groupedColumn: ["id", "qty"] } } } },
-    { answer: rowsOnly },
-  );
+  const rowsOnly = (request) => ({ rowData: rows.slice(request.startRow, request.endRow), rowCount: rows.length });
+  const host = hostOf({ answer: rowsOnly });
+  const model = makeModel({ data: { rowData: rows.slice(0, 50), rowCount: rows.length }, definition: { pageSize: 50, wsRowIdColumns: ["desk", "id"], chartView: { enabled: true, chartType: "groupedColumn", cellRangeCols: { groupedColumn: ["id", "qty"] } } } });
   const { el, abort } = mount();
   const exposed = plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal, experimental: (await import("./dom.mjs")).experimental });
+  await plugin.render({ model, el, signal: abort.signal, experimental: host.experimental });
   try {
     await settle(500);
     const api = await liveApi(el);
@@ -228,7 +179,10 @@ test("the server-side chart view charts the current page, follows the page, and 
     await settle(600);
     [chart] = api.getChartModels();
     assert.deepEqual([chart.cellRange.rowStartIndex, chart.cellRange.rowEndIndex], [50, 99], "the chart follows the page");
-    assert.match(el.querySelector(".ag-table-chart-toolbar-button:last-child").textContent, /this page/);
+    assert.equal(model.get("config").chart, true, "the Chart toggle shows as on");
+    model.push("config", { ...model.get("config"), chart: false });
+    await settle(100);
+    assert.equal(el.querySelector(".ag-table-chart-chart").style.visibility, "hidden", "the Chart toggle shows the table again");
 
     assert.deepEqual(exposed.exportOptions().map((o) => o.id), ["csv", "xlsx"]);
     assert.ok(exposed.exportData("xlsx"), "an Excel file of the loaded rows");

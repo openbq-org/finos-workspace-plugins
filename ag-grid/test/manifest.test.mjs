@@ -24,22 +24,70 @@ test("the six widget types, each drawn by its own module", () => {
   assert.deepEqual(Object.keys(WIDGETS).sort(), widgets.map((w) => w.id).sort());
 });
 
-test("every widget reads its meta and data, writes params for the endpoint's body, and has a theme setting", () => {
+test("every widget reads its meta and data, the server-side one writes no params, and each has a theme setting", () => {
   for (const widget of widgets) {
+    const writes = widget.id !== "ssrm";
     assert.equal(widget.model.traits.meta.bind, "meta");
-    assert.equal(widget.model.traits.params.access, "readwrite");
-    assert.ok(widget.permissions.includes("core:data:read") && widget.permissions.includes("core:params:write"), widget.id);
+    assert.equal(widget.model.traits.params.access, writes ? "readwrite" : "read", widget.id);
+    assert.ok(widget.permissions.includes("core:data:read"), widget.id);
+    assert.equal(widget.permissions.includes("core:params:write"), writes, widget.id);
     assert.deepEqual(widget.settings.schema.properties.theme.enum, ["balham", "quartz", "alpine", "material", "compact"]);
   }
   assert.equal(manifest.adminSettings.defaults.theme, "balham");
   for (const id of ["ssrm", "streaming"]) assert.ok(widgets.find((w) => w.id === id).permissions.includes("core:data:stream"));
+  assert.deepEqual(widgets.filter((w) => w.permissions.includes("core:data:query")).map((w) => w.id), ["table", "ssrm", "infinite", "streaming", "sql"]);
 });
 
-test("table and streaming take the same table configuration, with grid events", () => {
-  const table = widgets.find((w) => w.id === "table");
-  const streaming = widgets.find((w) => w.id === "streaming");
-  assert.deepEqual(table.handles[0].definition, streaming.handles[0].definition);
-  assert.ok(table.handles[0].definition.properties.gridEvents.items.enum.includes("cellClicked"));
+test("every widget whose type takes a definition reads it", () => {
+  for (const widget of widgets.filter((w) => w.handles.some((h) => h.definition))) {
+    assert.ok(Object.values(widget.model.traits).some((t) => t.bind === "definition" && t.access === "read"), widget.id);
+  }
+});
+
+const definitionOf = (id) => widgets.find((w) => w.id === id).handles[0].definition;
+const TABLE_KEYS = ["enableCharts", "showAll", "transpose", "enableAdvanced", "formatterFn", "wsRowIdColumn", "wsRowIdColumns", "chartView", "columnsDefs", "gridEvents", "enableCellExpressions", "columnState", "filterModel", "emptyValue", "enableFormulas"];
+
+test("each widget type's widgets.json definition offers exactly the keys its module reads", () => {
+  const keys = (id) => Object.keys(definitionOf(id).properties);
+  assert.deepEqual(keys("table"), TABLE_KEYS);
+  assert.deepEqual(keys("streaming"), [...TABLE_KEYS, "maxStreamRows", "streamNewestFirst"]);
+  assert.deepEqual(keys("file"), [...TABLE_KEYS.filter((k) => k !== "gridEvents"), "dataKey", "sheet"]);
+  assert.deepEqual(keys("ssrm"), ["pageSize", "wsRowIdColumn", "wsRowIdColumns", "enableCharts", "chartView"]);
+  assert.deepEqual(keys("infinite"), ["showAll", "formatterFn", "wsRowIdColumn", "wsRowIdColumns", "columnsDefs", "enableCellExpressions", "emptyValue", "blockSize", "maxBlocksInCache", "requestParams", "rowsKey", "totalKey"]);
+  assert.deepEqual(keys("sql"), ["serverSide", "pageSize"]);
+  assert.ok(definitionOf("table").properties.gridEvents.items.enum.includes("cellClicked"));
+  for (const id of ["table", "streaming"]) assert.ok(widgets.find((w) => w.id === id).permissions.includes("core:data:query"), `${id} sends grid events with core:data:query`);
+});
+
+test("every widget type's definition describes every property, so widgets.json is written from the schema alone", () => {
+  for (const widget of widgets) {
+    const definition = widget.handles[0].definition;
+    assert.ok(definition.description, `${widget.id}: the definition`);
+    const missing = [];
+    const walk = (node, path) => {
+      if (!node || typeof node !== "object") return;
+      for (const [key, value] of Object.entries(node.properties ?? {})) {
+        if (!value.description) missing.push(path + key);
+        walk(value, `${path}${key}.`);
+      }
+      if (node.items && typeof node.items === "object") walk(node.items, `${path}[].`);
+      if (node.additionalProperties && typeof node.additionalProperties === "object") walk(node.additionalProperties, `${path}*.`);
+    };
+    walk(definition, "");
+    for (const [name, def] of Object.entries(definition.$defs ?? {})) walk(def, `$defs.${name}.`);
+    assert.deepEqual(missing, [], widget.id);
+  }
+});
+
+test("the table, streaming and file types share one set of definitions, and the infinite type's columns leave out grouping and change flashes", () => {
+  const table = definitionOf("table");
+  for (const id of ["streaming", "file"]) assert.deepEqual(definitionOf(id).$defs, table.$defs, id);
+  assert.deepEqual(definitionOf("ssrm").$defs.chartView, table.$defs.chartView);
+  const infinite = definitionOf("infinite").$defs;
+  for (const name of ["pointStyle", "sparklineOptions", "sparkline", "colorRule", "renderFnParams"]) assert.deepEqual(infinite[name], table.$defs[name], name);
+  const columns = (defs) => Object.keys(defs.column.properties);
+  assert.deepEqual(columns(table.$defs).filter((k) => !columns(infinite).includes(k)), ["enableCellChangeWs", "rowGroup", "rowGroupIndex", "pivot", "aggFunc"]);
+  assert.ok(!infinite.column.properties.renderFn.items.enum.includes("showCellChange"));
 });
 
 test("every skill is a markdown file under src/skills, and the artifact has a closed schema", () => {
@@ -50,10 +98,11 @@ test("every skill is a markdown file under src/skills, and the artifact has a cl
   const artifacts = widgets.filter((w) => w.artifact);
   assert.deepEqual(artifacts.map((w) => w.id), ["table"]);
   assert.equal(artifacts[0].artifact.data.additionalProperties, false);
+  assert.deepEqual(artifacts[0].model.traits.capabilities, { bind: "capabilities", access: "read" });
 });
 
-test("the grid widgets have the card's floating filters button and its two menu items, and the SQL widget creates a static table", () => {
-  const icons = new Set(["chart", "columns", "download", "filter", "refresh", "sliders", "table", "upload", "zap"]);
+test("the grid widgets have the card's Chart toggle and menu items, and the SQL widget creates a static table", () => {
+  const icons = new Set(["chart", "columns", "download", "filter", "refresh", "sliders", "table", "upload"]);
   for (const widget of widgets) {
     const actions = widget.actions ?? [];
     const placed = (placement) => actions.some((a) => a.placement === placement);
@@ -61,23 +110,24 @@ test("the grid widgets have the card's floating filters button and its two menu 
     assert.equal(placed("menu"), widget.permissions.includes("core:ui:menu"), widget.id);
     for (const action of actions) {
       assert.ok(icons.has(action.icon) || existsSync(join(root, "src", action.icon)), action.icon);
-      if (action.toggles) assert.equal(widget.settings.schema.properties[action.toggles].type, "boolean");
+      if (action.toggles) {
+        assert.equal(action.placement, "navbar", "the host shows a toggle only as a header button");
+        assert.equal(widget.settings.schema.properties[action.toggles].type, "boolean");
+      }
     }
   }
   assert.deepEqual(widgets.find((w) => w.id === "file").actions.map((a) => a.id), [
-    "floating-filters", "advanced-filter", "open-file", "autosize", "clear-filters", "reset-columns", "transpose", "reverse-columns", "add-file-table", "forecast",
+    "chart", "open-file", "autosize", "clear-filters", "reset-columns", "transpose", "reverse-columns", "add-file-table",
   ]);
   for (const id of ["table", "ssrm", "infinite", "streaming"]) {
     assert.deepEqual(widgets.find((w) => w.id === id).actions.map((a) => [a.id, a.placement, a.toggles ?? null]), [
-      ["floating-filters", "navbar", "floatingFilters"],
-      ...(id === "infinite" ? [] : [["advanced-filter", "navbar", "advancedFilter"]]),
+      ...(id === "infinite" ? [] : [["chart", "navbar", "chart"]]),
       ...(id === "table" ? [["download-chart", "navbar", null]] : []),
       ["autosize", "menu", null],
       ["clear-filters", "menu", null],
       ["reset-columns", "menu", null],
       ...(["table", "streaming"].includes(id) ? [["transpose", "menu", null], ["reverse-columns", "menu", null]] : []),
       ...(id === "table" ? [["add-chart-widget", "menu", null]] : []),
-      ...(["table", "streaming"].includes(id) ? [["forecast", "menu", null]] : []),
     ]);
   }
   assert.ok(widgets.find((w) => w.id === "table").permissions.includes("core:download:save"));

@@ -1,5 +1,4 @@
 import { mountFilterBar } from "./filterBar.js";
-import { mountTips, TIPS } from "./tips.js";
 import { hasRowIds } from "./ssrm.js";
 import {
   applyTheme,
@@ -11,7 +10,6 @@ import {
   createGrid,
   sampleRows,
   visibleRowsOf,
-  createStateChannel,
   createTracker,
   exportsAllowed,
   FILTERS_TOOL_PANEL,
@@ -24,13 +22,12 @@ import {
   setLicense,
   sortModelOf,
   withoutFilterPanels,
-  STATE_PARAM,
 } from "./grid.js";
-import { createParamRequests } from "./requests.js";
+import { createParamRequests, queryEndpoint } from "./requests.js";
 import { normalizeData } from "./table.js";
 
 export const DEFAULT_BLOCK_SIZE = 100;
-export const REQUEST_FIELDS = [STATE_PARAM, "startRow", "endRow", "offset", "limit", "sort", "order", "sortModel", "filterModel"];
+export const REQUEST_FIELDS = ["startRow", "endRow", "offset", "limit", "sort", "order", "sortModel", "filterModel"];
 const ROW_KEYS = ["rowData", "rows", "items", "results", "records", "value", "data"];
 const TOTAL_KEYS = ["rowCount", "lastRow", "total", "totalCount", "total_count", "count", "totalRecords", "@odata.count"];
 
@@ -40,9 +37,17 @@ export function pathOf(object, path) {
     .reduce((value, key) => (value && typeof value === "object" && Object.hasOwn(value, key) ? value[key] : undefined), object);
 }
 
-export function requestPatch(request, { declared, definition = {}, channel }) {
-  const size = request.endRow - request.startRow;
+function paramNameOf(field, definition = {}) {
   const mapping = definition.requestParams && typeof definition.requestParams === "object" ? definition.requestParams : {};
+  return typeof mapping[field] === "string" && mapping[field] ? mapping[field] : field;
+}
+
+export function queriesOf(declared, definition = {}) {
+  return !REQUEST_FIELDS.some((field) => declared.has(paramNameOf(field, definition)));
+}
+
+export function requestPatch(request, { declared, definition = {} }) {
+  const size = request.endRow - request.startRow;
   const first = Array.isArray(request.sortModel) ? request.sortModel[0] : undefined;
   const values = {
     startRow: () => request.startRow,
@@ -55,27 +60,18 @@ export function requestPatch(request, { declared, definition = {}, channel }) {
     filterModel: () => JSON.stringify(request.filterModel ?? {}),
   };
   const patch = {};
-  let sent = null;
   for (const field of REQUEST_FIELDS) {
-    const name = typeof mapping[field] === "string" && mapping[field] ? mapping[field] : field;
-    if (!declared.has(name)) continue;
-    if (field === STATE_PARAM) {
-      sent = channel.next({ event: { type: "getRows" }, startRow: request.startRow, endRow: request.endRow, sortModel: request.sortModel ?? [], filterModel: request.filterModel ?? {} });
-      if (sent.error) return { error: sent.error };
-      patch[name] = sent.text;
-    } else {
-      patch[name] = values[field]();
-    }
+    const name = paramNameOf(field, definition);
+    if (declared.has(name)) patch[name] = values[field]();
   }
-  return { patch, seq: sent?.seq };
+  return patch;
 }
 
 /** What the endpoint can be told: a filter, a sort. A grid offers only what reaches the endpoint. */
 export function capabilitiesOf(declared, definition = {}) {
-  const mapping = definition.requestParams && typeof definition.requestParams === "object" ? definition.requestParams : {};
-  const has = (field) => declared.has(typeof mapping[field] === "string" && mapping[field] ? mapping[field] : field);
-  const state = has(STATE_PARAM);
-  return { filters: state || has("filterModel"), sorting: state || has("sortModel") || has("sort") };
+  if (queriesOf(declared, definition)) return { filters: true, sorting: true };
+  const has = (field) => declared.has(paramNameOf(field, definition));
+  return { filters: has("filterModel"), sorting: has("sortModel") || has("sort") };
 }
 
 export function limitColumns(defs, { filters, sorting }) {
@@ -103,7 +99,7 @@ export function blockOf(data, request, definition = {}) {
   let lastRow = -1;
   if (typeof total === "number" && total >= 0) lastRow = total;
   else if (ended || rows.length < size) lastRow = request.startRow + rows.length;
-  return { rows: rows.slice(0, size), lastRow, seq: object?.seq };
+  return { rows: rows.slice(0, size), lastRow };
 }
 
 export function optionsFor({ model, definition, columnDefs, gridOptions = {}, datasource, initialState, context }) {
@@ -144,34 +140,32 @@ export function optionsFor({ model, definition, columnDefs, gridOptions = {}, da
   return options;
 }
 
-export function createDatasource({ model, definition, channel, say, signal, timeoutMs, graceMs }) {
+export function createDatasource({ model, definition, query, say, signal, timeoutMs, graceMs }) {
   const requests = createParamRequests({ model, signal, timeoutMs, graceMs });
   const fail = (params, error) => {
     say(error);
     params.failCallback();
   };
+  const fill = (params, request, data) => {
+    const block = blockOf(data, request, definition);
+    if (block.error) return fail(params, block.error);
+    say("");
+    params.successCallback(block.rows, block.lastRow);
+  };
   return {
     getRows(params) {
-      const request = { startRow: params.startRow, endRow: params.endRow, sortModel: params.sortModel, filterModel: params.filterModel };
+      const request = { startRow: params.startRow, endRow: params.endRow, sortModel: params.sortModel ?? [], filterModel: params.filterModel ?? {} };
       const declared = new Set(Object.keys(model.get("params") || {}));
-      const built = requestPatch(request, { declared, definition, channel });
-      if (built.error) return fail(params, built.error);
-      if (!Object.keys(built.patch).length) return fail(params, "The widget declares no block param in widgets.json: gridState, startRow and endRow, or offset and limit.");
+      if (queriesOf(declared, definition)) {
+        query(request).then(
+          (data) => fill(params, request, data),
+          (error) => fail(params, error instanceof Error ? error.message : String(error)),
+        );
+        return;
+      }
       requests
-        .request({
-          patch: built.patch,
-          accept: (data) => {
-            const seq = data && typeof data === "object" && !Array.isArray(data) ? data.seq : undefined;
-            return built.seq === undefined || seq === undefined || seq === built.seq;
-          },
-          refused: "The host refused the block params.",
-        })
-        .then((outcome) => {
-          const block = outcome.error ? outcome : blockOf(outcome.data, request, definition);
-          if (block.error) return fail(params, block.error);
-          say("");
-          params.successCallback(block.rows, block.lastRow);
-        });
+        .request({ patch: requestPatch(request, { declared, definition }), refused: "The host refused the block params." })
+        .then((outcome) => (outcome.error ? fail(params, outcome.error) : fill(params, request, outcome.data)));
     },
   };
 }
@@ -216,13 +210,11 @@ export default {
       strip.textContent = text;
     };
 
-    const channel = createStateChannel(model);
     const saved = model.get("state") || {};
     const tracker = createTracker(model, { grid: saved.grid ?? null });
     let detach = () => {};
     let detachActions = () => {};
     let filterBar = null;
-    let tipStrip = null;
     let gridOptions = {};
 
     const start = () => {
@@ -234,24 +226,13 @@ export default {
       if (first.error && !Array.isArray(object.columnDefs)) return say(first.error);
       gridOptions = object.gridOptions && typeof object.gridOptions === "object" ? object.gridOptions : {};
       const columnDefs = normalizeData(Array.isArray(object.columnDefs) ? { columnDefs: object.columnDefs, rowData: first.rows ?? [], gridOptions } : first.rows, definition).columnDefs;
-      const datasource = createDatasource({ model, definition, channel, say, signal });
+      const datasource = createDatasource({ model, definition, query: (body) => queryEndpoint(experimental, body), say, signal });
       const context = { actions: clipboardActions({ experimental, tracker }) };
       api = createGrid(gridEl, optionsFor({ model, definition, columnDefs, gridOptions: backendOptions(gridOptions), datasource, initialState: saved.grid, context }));
       detach = tracker.attach(api);
       detachActions = attachCardActions(api, model);
       filterBar = mountFilterBar(api, root, { before: gridEl, enabled: () => (model.get("config") || {}).filterBar !== false });
       tracker.gridRestored();
-      if (saved.tipsDone === true) tracker.state.tipsDone = true;
-      tipStrip = mountTips(root, {
-        tips: TIPS.infinite,
-        model,
-        done: saved.tipsDone === true,
-        before: root.children[1] ?? null,
-        onDone: () => {
-          tracker.state.tipsDone = true;
-          tracker.persist();
-        },
-      });
       say("");
     };
     say("Loading…");
@@ -277,7 +258,6 @@ export default {
       detach();
       detachActions();
       filterBar?.destroy();
-      tipStrip?.destroy();
       api?.destroy();
       api = null;
     });

@@ -71,35 +71,15 @@ async def live(_request: Request) -> JSONResponse:
 
 
 async def positions_book(request: Request) -> JSONResponse:
-    try:
-        state = trades.state_of(await body_of(request))
-    except trades.RequestError as error:
-        return JSONResponse({"error": str(error)})
-    positions.BOOK.apply(state.get("event"))
+    positions.BOOK.apply((await body_of(request)).get("event"))
     return JSONResponse(positions.BOOK.answer())
 
 
 async def trades_ssrm(request: Request) -> JSONResponse:
-    state: dict = {}
     try:
-        state = trades.state_of(await body_of(request))
-        return JSONResponse(trades.ssrm(state))
+        return JSONResponse(trades.ssrm(await body_of(request)))
     except trades.RequestError as error:
-        return JSONResponse({"error": str(error), **({"seq": state["seq"]} if "seq" in state else {})})
-
-
-async def trades_ssrm_body(request: Request) -> JSONResponse:
-    """The same trades for a backend that takes the grid's request as the whole body: the widget
-    declares its gridState param with "bodyRoot": true, so startRow, sortModel and the rest arrive
-    at the top of the body. An empty body asks for the columns."""
-    state: dict = {}
-    try:
-        state = await body_of(request)
-        if not isinstance(state, dict):
-            raise trades.RequestError("The body is not a JSON object.")
-        return JSONResponse(trades.ssrm(state))
-    except trades.RequestError as error:
-        return JSONResponse({"error": str(error), **({"seq": state["seq"]} if isinstance(state, dict) and "seq" in state else {})})
+        return JSONResponse({"error": str(error)})
 
 
 def file_response(content: bytes, name: str, media_type: str) -> Response:
@@ -122,13 +102,12 @@ def number(request: Request, name: str, default: int) -> int:
 
 
 async def infinite_state(request: Request) -> JSONResponse:
-    state: dict = {}
+    body = await body_of(request)
     try:
-        state = trades.state_of(await body_of(request))
-        rows, total = trades.block(state.get("startRow", 0), state.get("endRow", 50), state.get("sortModel"), state.get("filterModel"))
-        return JSONResponse({"rowData": rows, "rowCount": total, **({"seq": state["seq"]} if "seq" in state else {})})
+        rows, total = trades.block(body.get("startRow", 0), body.get("endRow", 50), body.get("sortModel"), body.get("filterModel"))
+        return JSONResponse({"rowData": rows, "rowCount": total})
     except trades.RequestError as error:
-        return JSONResponse({"error": str(error), **({"seq": state["seq"]} if "seq" in state else {})})
+        return JSONResponse({"error": str(error)})
 
 
 def filter_model_of(request: Request) -> dict:
@@ -175,13 +154,9 @@ async def instrument_rows(_request: Request) -> JSONResponse:
 async def sql_pages(request: Request) -> JSONResponse:
     body = await body_of(request)
     try:
-        state = json.loads(body.get("gridState") or "{}")
-    except ValueError:
-        state = {}
-    try:
-        return JSONResponse(sqldb.page(body.get("sql", ""), state if isinstance(state, dict) else {}))
+        return JSONResponse(sqldb.page(body.get("sql", ""), body))
     except sqldb.QueryError as error:
-        return JSONResponse({"schema": sqldb.schema(), "seq": state.get("seq") if isinstance(state, dict) else None, "error": str(error)})
+        return JSONResponse({"schema": sqldb.schema(), "error": str(error)})
 
 
 async def sql(request: Request) -> JSONResponse:
@@ -200,7 +175,6 @@ app = Starlette(
         Route("/ag-table-chart/live", live, methods=["GET"]),
         Route("/ag-grid/positions", positions_book, methods=["POST"]),
         Route("/ag-grid/trades/ssrm", trades_ssrm, methods=["POST"]),
-        Route("/ag-grid/trades/ssrm-body", trades_ssrm_body, methods=["POST"]),
         Route("/ag-grid/files/positions.xlsx", positions_file, methods=["GET"]),
         Route("/ag-grid/files/trades.csv", trades_file, methods=["GET"]),
         Route("/ag-grid/trades/infinite/state", infinite_state, methods=["POST"]),

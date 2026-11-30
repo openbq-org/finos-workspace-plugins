@@ -125,7 +125,7 @@ WIDGETS = {
     ),
     "ag_table_chart_table_to_chart": widget(
         "Table to chart",
-        "chartView: opens as a column chart of TVL by asset; the toolbar switches to the table",
+        "chartView: opens as a column chart of TVL by asset; the card's Chart toggle switches to the table",
         "assets",
         {
             "enableCharts": True,

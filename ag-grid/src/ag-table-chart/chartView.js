@@ -1,6 +1,6 @@
 /*
  * OpenBQ's ChartView: the table shown as an AG Grid integrated chart, linked to the rows, which
- * the toolbar switches to and from. `chartView`: { enabled, chartType, cellRangeCols,
+ * the card's Chart toggle switches to and from. `chartView`: { enabled, chartType, cellRangeCols,
  * ignoreCellRange, chartNavigatorEnabled, chartMiniChartEnabled, xLabel, yLabel, dateLabels }.
  * The chart the user arranges is saved to the widget's state and restored, unless
  * `ignoreCellRange`. In pivot mode the view is a pivot chart.
@@ -162,11 +162,6 @@ export function mergeOverrides(base, extra) {
 /** A line or area of one point says nothing: a single row is drawn as columns. */
 export function typeForRows(chartType, rows) {
   return rows === 1 && LINES.has(chartType) ? "groupedColumn" : chartType;
-}
-
-/** The columns the chart view would start with: the category, then the series. */
-export function defaultChartColumns(api, chartView = {}) {
-  return chartColumns(columnsOf(api), chartView, chartView.chartType);
 }
 
 /** True when the grid has a column to chart: at least one series besides the category. */

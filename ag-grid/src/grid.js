@@ -15,8 +15,6 @@ import { fieldsOf } from "./infer.js";
 
 ModuleRegistry.registerModules([AllEnterpriseModule.with(AgChartsEnterpriseModule)]);
 
-export const STATE_PARAM = "gridState";
-export const MAX_STATE_TEXT = 4096;
 export const MAX_STATE_SELECTION = 1000;
 
 const CHART_THEMES = ["ag-default", "ag-vivid", "ag-polychroma", "ag-sheets", "ag-material"];
@@ -342,16 +340,6 @@ export function cellExpressionsOf(gridOptions, definition) {
   return gridOptions?.enableCellExpressions === true || definition?.enableCellExpressions === true;
 }
 
-export function floatingFiltersOf(model) {
-  const on = model?.get("config")?.floatingFilters;
-  return typeof on === "boolean" ? on : undefined;
-}
-
-export function advancedFilterOf(model) {
-  const on = model?.get("config")?.advancedFilter;
-  return typeof on === "boolean" ? on : undefined;
-}
-
 /** The card's settings for the table body: decimals, large numbers, the status bar and pages. */
 export function displaySettingsOf(model) {
   const config = model?.get("config") || {};
@@ -605,28 +593,20 @@ export function withoutFilterPanels(sideBar) {
   };
 }
 
-function copyOf(sideBar) {
-  if (Array.isArray(sideBar)) return [...sideBar];
-  if (sideBar && typeof sideBar === "object") return { ...sideBar, ...(Array.isArray(sideBar.toolPanels) ? { toolPanels: [...sideBar.toolPanels] } : {}) };
-  return sideBar;
-}
-
 /** The Advanced Filter works on the client-side and server-side row models only. */
 export function allowsAdvancedFilter(rowModelType) {
   return rowModelType === undefined || rowModelType === "clientSide" || rowModelType === "serverSide";
 }
 
-const fullSideBars = new WeakMap();
 const fullStatusBars = new WeakMap();
 
 export function gridOptionsFor({ model, gridOptions = {}, serverSide = false, base = baseOptions(model, gridOptions, { serverSide }), ...own }) {
   const backend = backendOptions(gridOptions);
-  const floatingFilter = floatingFiltersOf(model);
   const options = {
     ...base,
     ...own,
     ...backend,
-    defaultColDef: { ...DEFAULT_COL_DEF, ...(backend.defaultColDef || {}), ...(floatingFilter === undefined ? {} : { floatingFilter }) },
+    defaultColDef: { ...DEFAULT_COL_DEF, ...(backend.defaultColDef || {}) },
   };
   if (!exportsAllowed(model)) {
     options.suppressCsvExport = true;
@@ -638,9 +618,6 @@ export function gridOptionsFor({ model, gridOptions = {}, serverSide = false, ba
     delete options.enableAdvancedFilter;
     return options;
   }
-  const advanced = advancedFilterOf(model);
-  if (advanced !== undefined) options.enableAdvancedFilter = advanced;
-  fullSideBars.set(options, options.sideBar);
   if (options.enableAdvancedFilter === true) options.sideBar = withoutFilterPanels(options.sideBar);
   return options;
 }
@@ -650,22 +627,19 @@ export function filterModelOf(api) {
   return api.getFilterModel();
 }
 
-/** Turns the Advanced Filter on or off, hiding the side bar's filter panels while it is on. */
-export function setAdvancedFilter(api, on) {
-  if (!fullSideBars.has(api) || api.isDestroyed() || api.getGridOption("enableAdvancedFilter") === on) return;
-  const full = fullSideBars.get(api);
-  if (on) {
-    api.setGridOption("sideBar", withoutFilterPanels(full));
-    api.setGridOption("enableAdvancedFilter", true);
-  } else {
-    api.setGridOption("enableAdvancedFilter", false);
-    api.setGridOption("sideBar", copyOf(full));
-  }
-}
-
 export const ACTION_AUTOSIZE = "autosize";
 export const ACTION_CLEAR_FILTERS = "clear-filters";
 export const ACTION_RESET_COLUMNS = "reset-columns";
+
+export function runGridAction(api, id) {
+  if (api.isDestroyed()) return;
+  if (id === ACTION_AUTOSIZE) api.autoSizeAllColumns();
+  if (id === ACTION_RESET_COLUMNS) resetColumns(api);
+  if (id === ACTION_CLEAR_FILTERS) {
+    api.setFilterModel(null);
+    api.applyColumnState({ defaultState: { sort: null } });
+  }
+}
 
 export function attachCardActions(api, model) {
   const onConfig = () => {
@@ -673,21 +647,9 @@ export function attachCardActions(api, model) {
       const statusBar = displaySettingsOf(model).statusBar ? fullStatusBars.get(api) : undefined;
       if (api.getGridOption("statusBar") !== statusBar) api.setGridOption("statusBar", statusBar);
     }
-    const advanced = advancedFilterOf(model);
-    if (advanced !== undefined) setAdvancedFilter(api, advanced);
-    const floatingFilter = floatingFiltersOf(model);
-    if (floatingFilter === undefined || api.isDestroyed()) return;
-    const defaultColDef = api.getGridOption("defaultColDef") || {};
-    if (defaultColDef.floatingFilter !== floatingFilter) api.setGridOption("defaultColDef", { ...defaultColDef, floatingFilter });
   };
   const onEvent = (event) => {
-    if (event?.kind !== "workspace-event" || event.name !== "action" || api.isDestroyed()) return;
-    if (event.id === ACTION_AUTOSIZE) api.autoSizeAllColumns();
-    if (event.id === ACTION_RESET_COLUMNS) resetColumns(api);
-    if (event.id === ACTION_CLEAR_FILTERS) {
-      api.setFilterModel(null);
-      api.applyColumnState({ defaultState: { sort: null } });
-    }
+    if (event?.kind === "workspace-event" && event.name === "action") runGridAction(api, event.id);
   };
   model.on("change:config", onConfig);
   model.on("msg:custom", onEvent);
@@ -699,7 +661,6 @@ export function attachCardActions(api, model) {
 
 export function createGrid(el, options) {
   const api = agCreateGrid(el, options);
-  if (fullSideBars.has(options)) fullSideBars.set(api, fullSideBars.get(options));
   if (fullStatusBars.has(options)) fullStatusBars.set(api, fullStatusBars.get(options));
   return api;
 }
@@ -953,6 +914,7 @@ export function gridStateOf(api, event) {
     const def = api.getColumn(id)?.getColDef();
     return { id, displayName: def?.headerName ?? id, field: def?.field ?? id };
   });
+  const selected = api.getSelectedNodes();
   return {
     event,
     filterModel: filterModelOf(api),
@@ -961,39 +923,8 @@ export function gridStateOf(api, event) {
     pivotCols: columnsOf(grouping.pivots),
     valueCols: grouping.values.map(({ colId, aggFunc }) => ({ ...columnsOf([colId])[0], aggFunc })),
     pivotMode: grouping.pivotMode,
-    selectedRowIds: api.getSelectedNodes().map((n) => n.id),
-  };
-}
-
-export function stateText(seq, state) {
-  const text = JSON.stringify({ seq, ...state });
-  if (text.length <= MAX_STATE_TEXT || !state.selectedRowIds?.length) return text;
-  return JSON.stringify({ seq, ...state, selectedRowIds: [], selectedRowCount: state.selectedRowIds.length });
-}
-
-export function createStateChannel(model, start = Date.now()) {
-  let seq = start;
-  const next = (state) => {
-    seq += 1;
-    const text = stateText(seq, state);
-    if (text.length > MAX_STATE_TEXT) return { seq, text, error: `The grid state is longer than ${MAX_STATE_TEXT.toLocaleString("en")} characters.` };
-    return { seq, text };
-  };
-  return {
-    get declared() {
-      return Object.hasOwn(model.get("params") || {}, STATE_PARAM);
-    },
-    next,
-    send(state) {
-      const sent = next(state);
-      if (sent.error) return sent;
-      model.set("params", { ...(model.get("params") || {}), [STATE_PARAM]: sent.text });
-      model.save_changes();
-      return sent;
-    },
-    current() {
-      return model.get("params")?.[STATE_PARAM] ?? null;
-    },
+    selectedRowIds: selected.slice(0, MAX_STATE_SELECTION).map((n) => n.id),
+    selectedRowCount: selected.length,
   };
 }
 

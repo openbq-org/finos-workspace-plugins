@@ -44,8 +44,6 @@ def call(client, widget: dict, **body) -> dict:
 
 def request(**extra) -> dict:
     base = {
-        "seq": 7,
-        "event": {"type": "getRows"},
         "startRow": 0,
         "endRow": 100,
         "rowGroupCols": [],
@@ -56,14 +54,14 @@ def request(**extra) -> dict:
         "filterModel": {},
         "sortModel": [],
     }
-    return {"gridState": json.dumps({**base, **extra})}
+    return {**base, **extra}
 
 
 def test_every_widget_answers_and_follows_the_plugins_definition(client):
     jsonschema = pytest.importorskip("jsonschema")
     known = handles()
     widgets = client.get("/widgets.json").json()
-    assert len(widgets) == 27
+    assert len(widgets) == 26
     assert {w["type"] for w in widgets.values()} == set(known)
     for key, widget in widgets.items():
         handle = known[widget["type"]]
@@ -73,12 +71,12 @@ def test_every_widget_answers_and_follows_the_plugins_definition(client):
         assert call(client, widget), key
 
 
-def test_widgets_that_post_their_state_declare_it_as_a_hidden_body_param(client):
+def test_widgets_that_query_their_endpoint_post_with_no_param_of_their_own(client):
     widgets = client.get("/widgets.json").json()
-    for key in ("aggrid_positions", "aggrid_ssrm"):
-        widget = widgets[key]
-        assert widget["method"] == "POST"
-        assert {"paramName": "gridState", "in": "body", "show": False}.items() <= widget["params"][0].items()
+    for key in ("aggrid_positions", "aggrid_ssrm", "aggrid_infinite_state"):
+        assert widgets[key]["method"] == "POST"
+        assert "params" not in widgets[key] or widgets[key]["params"] == []
+    assert [p["paramName"] for p in widgets["aggrid_sql_pages"]["params"]] == ["sql"]
     assert widgets["aggrid_sql"]["params"][0]["paramName"] == "sql"
 
 
@@ -112,15 +110,15 @@ def test_the_positions_table_answers_an_edit_with_the_book_recalculated(client, 
     assert first["gridOptions"]["enableCellExpressions"] is True
     assert all(r["target"].startswith("=") for r in first["rowData"])
 
-    edit = {"seq": 5, "event": {"type": "cellValueChanged", "rowId": "P01", "colId": "quantity", "oldValue": 1200, "newValue": 2400}}
-    after = {r["id"]: r for r in client.post("/ag-grid/positions", json={"gridState": json.dumps(edit)}).json()["rowData"]}
+    edit = {"event": {"type": "cellValueChanged", "rowId": "P01", "colId": "quantity", "oldValue": 1200, "newValue": 2400}}
+    after = {r["id"]: r for r in client.post("/ag-grid/positions", json=edit).json()["rowData"]}
     assert after["P01"]["quantity"] == 2400
     assert after["P01"]["notional"] == round(2400 * before["P01"]["price"], 2)
     assert after["P02"]["weight"] < before["P02"]["weight"]
-    assert client.post("/ag-grid/positions", json={"gridState": json.dumps(edit)}).json()["rowData"][0]["quantity"] == 2400
+    assert client.post("/ag-grid/positions", json=edit).json()["rowData"][0]["quantity"] == 2400
 
     for refused in ({"type": "cellValueChanged", "rowId": "P01", "colId": "symbol", "newValue": "X"}, {"type": "cellValueChanged", "rowId": "P01", "colId": "price", "newValue": -1}, {"type": "cellClicked", "rowId": "P01"}):
-        rows = client.post("/ag-grid/positions", json={"gridState": json.dumps({"seq": 6, "event": refused})}).json()["rowData"]
+        rows = client.post("/ag-grid/positions", json={"event": refused}).json()["rowData"]
         assert rows[0]["symbol"] == "AAPL" and rows[0]["price"] == before["P01"]["price"]
 
 
@@ -130,7 +128,6 @@ def test_ssrm_answers_columns_then_blocks_with_the_request_applied(client):
     assert [c["field"] for c in first["columnDefs"]][:3] == ["id", "traded", "region"]
 
     page = client.post("/ag-grid/trades/ssrm", json=request(startRow=100, endRow=200, sortModel=[{"colId": "price", "sort": "asc"}])).json()
-    assert page["seq"] == 7
     assert page["rowCount"] == trades.TRADE_COUNT
     assert len(page["rowData"]) == 100
     prices = [r["price"] for r in page["rowData"]]
@@ -194,7 +191,6 @@ def test_ssrm_applies_the_advanced_filter(client):
 
 def test_ssrm_says_what_it_refuses(client):
     answer = client.post("/ag-grid/trades/ssrm", json=request(endRow=5000)).json()
-    assert answer["seq"] == 7
     assert "1 to 1000 rows" in answer["error"]
     unknown = client.post("/ag-grid/trades/ssrm", json=request(rowGroupCols=[{"field": "nope"}])).json()
     assert "nope" in unknown["error"]
@@ -237,9 +233,9 @@ def test_a_step_lists_and_delists_instruments():
 
 
 def test_the_infinite_backends_answer_blocks_in_their_own_shapes(client):
-    state = {"seq": 3, "event": {"type": "getRows"}, "startRow": 50, "endRow": 100, "sortModel": [{"colId": "price", "sort": "desc"}], "filterModel": {}}
-    answer = client.post("/ag-grid/trades/infinite/state", json={"gridState": json.dumps(state)}).json()
-    assert answer["seq"] == 3 and answer["rowCount"] == trades.TRADE_COUNT and len(answer["rowData"]) == 50
+    block = {"startRow": 50, "endRow": 100, "sortModel": [{"colId": "price", "sort": "desc"}], "filterModel": {}}
+    answer = client.post("/ag-grid/trades/infinite/state", json=block).json()
+    assert answer["rowCount"] == trades.TRADE_COUNT and len(answer["rowData"]) == 50
     prices = [r["price"] for r in answer["rowData"]]
     assert prices == sorted(prices, reverse=True)
 
@@ -261,17 +257,17 @@ def test_the_infinite_backends_answer_blocks_in_their_own_shapes(client):
 
 def test_server_side_sql_pages_sorts_and_filters_a_query(client):
     query = "SELECT id, desk, quantity FROM trades"
-    first = client.post("/ag-grid/sql-pages", json={"sql": query, "gridState": ""}).json()
+    first = client.post("/ag-grid/sql-pages", json={"sql": query}).json()
     assert len(first["rowData"]) == 100 and first["rowCount"] > 100
-    state = {"seq": 3, "startRow": 0, "endRow": 5, "sortModel": [{"colId": "quantity", "sort": "desc"}], "filterModel": {"desk": {"filterType": "text", "type": "equals", "filter": "FX"}}}
-    page = client.post("/ag-grid/sql-pages", json={"sql": query, "gridState": json.dumps(state)}).json()
-    assert page["seq"] == 3 and len(page["rowData"]) == 5
+    block = {"startRow": 0, "endRow": 5, "sortModel": [{"colId": "quantity", "sort": "desc"}], "filterModel": {"desk": {"filterType": "text", "type": "equals", "filter": "FX"}}}
+    page = client.post("/ag-grid/sql-pages", json={"sql": query, **block}).json()
+    assert len(page["rowData"]) == 5
     assert {r["desk"] for r in page["rowData"]} == {"FX"}
     quantities = [r["quantity"] for r in page["rowData"]]
     assert quantities == sorted(quantities, reverse=True)
-    bad = client.post("/ag-grid/sql-pages", json={"sql": query, "gridState": json.dumps({"sortModel": [{"colId": "x; drop", "sort": "asc"}]})}).json()
+    bad = client.post("/ag-grid/sql-pages", json={"sql": query, "sortModel": [{"colId": "x; drop", "sort": "asc"}]}).json()
     assert "no column" in bad["error"]
-    refused = client.post("/ag-grid/sql-pages", json={"sql": "DELETE FROM trades", "gridState": ""}).json()
+    refused = client.post("/ag-grid/sql-pages", json={"sql": "DELETE FROM trades"}).json()
     assert "error" in refused
 
 
@@ -286,15 +282,6 @@ def test_the_file_widget_examples_carry_a_workbook_and_a_csv(client):
     assert {"xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml", "xl/styles.xml"} <= set(parts)
     csv = client.get("/ag-grid/files/trades-csv").json()["csv"]
     assert csv.startswith("id,desk,product,quantity,price\n") and len(csv.splitlines()) == 101
-
-
-def test_a_backend_that_takes_the_grid_request_as_the_body(client):
-    columns = client.post("/ag-grid/trades/ssrm-body", json={}).json()
-    assert "columnDefs" in columns
-    page = client.post("/ag-grid/trades/ssrm-body", json={"seq": 4, "event": {"type": "getRows"}, "startRow": 0, "endRow": 5, "rowGroupCols": [], "valueCols": [], "pivotCols": [], "pivotMode": False, "groupKeys": [], "filterModel": {}, "sortModel": [{"colId": "quantity", "sort": "desc"}]}).json()
-    assert page["seq"] == 4 and len(page["rowData"]) == 5
-    quantities = [r["quantity"] for r in page["rowData"]]
-    assert quantities == sorted(quantities, reverse=True)
 
 
 def test_the_file_examples_are_served_as_files(client):

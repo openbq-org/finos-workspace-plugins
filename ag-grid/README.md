@@ -8,7 +8,7 @@ each one gets its rows from its widget's endpoint in `widgets.json`.
 |---|---|---|---|
 | `table` | `aggrid-table` | Client-side | The rows a backend returns, with OpenBQ's table configuration: formats, render functions, hover cards, sparklines, cell clicks and the table-to-chart view. |
 | `ssrm` | `aggrid-ssrm` | Server-side | A large table that the backend pages, sorts, filters, groups, aggregates and pivots. Each request of the grid is a POST to the endpoint. |
-| `infinite` | `aggrid-infinite` | Infinite | A long table that loads in blocks as the user scrolls, from a backend that answers `startRow` and `endRow`, `offset` and `limit`, or the grid state. |
+| `infinite` | `aggrid-infinite` | Infinite | A long table that loads in blocks as the user scrolls, from a backend that answers `startRow` and `endRow`, `offset` and `limit`, or the request as a POST body. |
 | `streaming` | `aggrid-streaming` | Client-side | A table kept current by a WebSocket that Workspace opens, which updates rows, inserts new ones and removes them. |
 | `file` | `aggrid-file` | Client-side | A CSV, TSV, JSON, Excel (.xlsx) or Parquet file, from the endpoint or the user's computer, as a table. |
 | `sql` | `aggrid-sql` | Client-side or server-side | A SQL editor with completion for the backend's database and `{{name}}` parameters, with the result in a grid, or paged on the server. |
@@ -59,8 +59,11 @@ package serves FINOS Workspace and BQ Workspace.
   it. **Copy all rows** copies the rows the user sees, with their headers, as tab-separated text;
   on the server-side and infinite widgets it is **Copy loaded rows**. Both are on every grid but
   the SQL widget's.
-- **Card actions.** The card's header has a **Floating filters** button, which switches the
-  card's `floatingFilters` setting and shows a filter box under each column header while it is on.
+- **Card actions.** The table, server-side, streaming and file widgets' header has a **Chart**
+  toggle, which switches the card's `chart` setting and with it the card between the table and its
+  chart. The table and the chart each keep their own state, and Workspace saves the setting with the
+  dashboard and shows the button pressed while the chart shows. A widget whose `chartView.enabled`
+  is true opens on the chart and turns the setting on, which needs `core:config:write`.
   The card's options menu has **Autosize columns**, which sizes every column to its content,
   **Clear filters and sort**, and **Reset columns**, which puts the columns back as the column
   definitions have them (order, widths, visibility, pinning and grouping) and keeps the filters.
@@ -71,18 +74,15 @@ package serves FINOS Workspace and BQ Workspace.
   chart goes as its pivot table flattened: one row per group at the deepest level, one column per
   pivot result column. Workspace draws them from the widget's `actions` in `plugin.json`
   (`core:ui:button`, `core:ui:menu`) and sends the widget an `action` event when the user picks
-  one. Until a card's button is used, the backend's `defaultColDef.floatingFilter` decides. The
-  autosize item's icon is the package's `assets/autosize.svg`.
-- **Advanced Filter.** The table, server-side and streaming widgets have an **Advanced filter**
-  button, which switches the card's `advancedFilter` setting. While it is on, a bar above the grid
-  takes one filter over all the columns, typed as an expression (`[Desk] = "FX" AND [Quantity] >
-  40000`) or made in AG Grid's filter builder, and it replaces the column filters and the Filters
-  tool panel, as AG Grid requires. The filter is saved with the card. The server-side widget sends
-  it to the backend as `filterModel`, a tree of `{ filterType: "join", type: "AND" | "OR",
-  conditions }` and `{ filterType, colId, type, filter }` conditions. The infinite widget has no
-  Advanced Filter, because AG Grid's infinite row model does not support it.
+  one. The autosize item's icon is the package's `assets/autosize.svg`.
 - **Download chart.** The table widget's **Download chart as image** button saves the chart view,
   or else the chart opened last, as a PNG (`core:download:save`).
+- **Filters.** The column filters, floating filters and Advanced Filter are AG Grid's own. The
+  backend's `gridOptions` turn them on, such as `defaultColDef.floatingFilter` and
+  `enableAdvancedFilter`. The server-side widget sends the Advanced Filter to the backend as
+  `filterModel`, a tree of `{ filterType: "join", type: "AND" | "OR", conditions }` and
+  `{ filterType, colId, type, filter }` conditions. AG Grid's infinite row model has no Advanced
+  Filter.
 - **Active filters bar.** While a filter is on, a bar above the grid names each one, such as
   *TVL > 10* or *Name contains b*, with a button that removes it, and **Clear all** when there are
   several. With the Advanced Filter on, it shows one chip for it. The card's `filterBar` setting
@@ -112,19 +112,8 @@ package serves FINOS Workspace and BQ Workspace.
   with raw values. The server-side and infinite widgets export the rows loaded so far, as CSV or
   Excel.
 
-## Tips, forecasts, column setup, names and the export switch
+## Column setup, names and the export switch
 
-- **First-run tips.** A new card shows a strip of short tips for its widget (how to chart a
-  selection, the Formulas panel, dropping a file, `{{name}}` parameters), one at a time with
-  **Next tip** and **Got it**. Got it is saved with the card. The organization's admin setting
-  `showTips: false` turns tips off.
-- **Forecast.** The table, streaming and file widgets' menu item **Forecast the chart's series**
-  forecasts the chart view's first series (or the table's first number column) over its category:
-  Holt's linear trend, with its smoothing chosen by the least one-step error over the history, and
-  a 95% band that widens with the horizon. It is computed in the browser, so no data leaves the
-  frame. Dates continue at their step (monthly and quarterly ends stay month ends); numbers at
-  their step; other categories become +1, +2. The card's `forecastPeriods` setting (1 to 60,
-  default 6) sets the horizon. It needs at least four rows with a number.
 - **Column setup.** The side bar's **Column setup** panel (table, streaming and file widgets) lets
   a user set each column's header, format, decimal places, prefix and suffix, green and red, chart
   role and whether it is hidden. The settings are saved with the card and laid over the widget's
@@ -137,28 +126,19 @@ package serves FINOS Workspace and BQ Workspace.
 
 ## Two-way communication with the backend
 
-A widget never calls a backend itself. It writes the widget's params with `core:params:write`, and
-Workspace sends the request to the endpoint, as it does when a user changes a param. The grid's
-side of the conversation goes in a hidden body param that the backend declares in
-`widgets.json`:
+A widget never calls a backend itself. It asks Workspace with the command `core:data:query`, and
+Workspace sends the widget's own request to its endpoint, through the widget's data connection,
+with the grid's side of the conversation as the JSON body. The widget gets the answer back
+directly. The endpoint needs `"method": "POST"`, and the widget needs the permission
+`core:data:query`, which the table, server-side, infinite and SQL widgets ask for.
+
+Workspace builds the request from the widget's endpoint and the card's params, as it does for the
+card's data, and adds the grid's keys at the top of the body. The params the widget declares
+`in: "body"` stay in the body, and the grid never sends a key of the same name. A body is at most
+256 KiB. For a grid event of the table widget, the body is:
 
 ```json
 {
-  "paramName": "gridState",
-  "type": "text",
-  "label": "Grid state",
-  "show": false,
-  "in": "body",
-  "value": ""
-}
-```
-
-A body param needs `"method": "POST"` on the widget. The param's value is a JSON text of at most
-4,096 characters, which is Workspace's limit for a text param:
-
-```json
-{
-  "seq": 1762250000001,
   "event": { "type": "cellValueChanged", "rowId": "P3", "colId": "quantity", "oldValue": 100, "newValue": 150 },
   "filterModel": {},
   "sortModel": [{ "colId": "symbol", "sort": "asc" }],
@@ -166,13 +146,14 @@ A body param needs `"method": "POST"` on the widget. The param's value is a JSON
   "pivotCols": [],
   "valueCols": [],
   "pivotMode": false,
-  "selectedRowIds": []
+  "selectedRowIds": [],
+  "selectedRowCount": 0
 }
 ```
 
-`seq` grows with every request. A backend that echoes `seq` in its answer lets the widget match
-the answer to its request and ignore an older one. When the selection would make the text too
-long, `selectedRowIds` is sent empty, with `selectedRowCount` instead.
+`selectedRowIds` holds at most 1,000 ids, and `selectedRowCount` counts every selected row. The
+card's own data is the endpoint's answer to the request with no grid keys, so a backend answers
+that one with the widget's starting rows or columns.
 
 ## The table widget (`aggrid-table`)
 
@@ -197,7 +178,7 @@ to the endpoint: `cellClicked`, `cellDoubleClicked`, `cellValueChanged`, `select
 `filterChanged`, `sortChanged`, `columnRowGroupChanged`, `columnPivotChanged`,
 `columnValueChanged`, `columnPivotModeChanged` and `rowGroupOpened`. It is empty by default, so a
 widget sends nothing until its backend asks for an event. The backend's answer replaces the rows,
-or changes some of them with a `transaction`.
+or changes some of them with a `transaction`, until the card loads its data again.
 
 ```json
 {
@@ -206,7 +187,6 @@ or changes some of them with a `transaction`.
     "type": "aggrid-table",
     "endpoint": "/positions",
     "method": "POST",
-    "params": [{ "paramName": "gridState", "type": "text", "label": "Grid state", "show": false, "in": "body", "value": "" }],
     "data": { "aggrid-table": { "gridEvents": ["cellValueChanged"] } }
   }
 }
@@ -226,8 +206,14 @@ An expression that fails, divides by zero or refers to itself shows `#ERROR`.
 
 An OpenBQ backend's table widget moves over with two changes: `"type": "table"` becomes
 `"type": "aggrid-table"`, and `data.table` becomes `data["aggrid-table"]`. The endpoint returns the
-same rows. The plugin declares the object's schema (`definition` in `plugin.json`), so a backend
-whose keys or values do not fit sees the problem, with its JSON pointer, when it connects.
+same rows. The plugin declares the object's schema for each widget type (`definition` in
+`plugin.json`), with a description of every key, which Workspace serves as part of the
+`widgets.json` schema. A backend whose keys or values do not fit sees the problem, with its JSON
+pointer, when it connects. The table, streaming and file widgets take the keys below. The
+streaming widget adds `maxStreamRows` and `streamNewestFirst`; the file widget adds `dataKey` and
+`sheet` and takes no `gridEvents`; the infinite widget takes `columnsDefs`, `showAll`,
+`formatterFn`, `emptyValue`, `enableCellExpressions` and the row ids, with columns that have no
+grouping, pivot, aggregation or `showCellChange`.
 
 ```json
 {
@@ -264,12 +250,12 @@ whose keys or values do not fit sees the problem, with its JSON pointer, when it
 | `calculatedExpression` | The column's value as an expression over its row, as under [Expressions](#expressions). |
 | `showAll` | Default `true`: fields the rows have and `columnsDefs` does not are shown after the declared ones. `false` shows only `columnsDefs`. |
 | `transpose` | One row per column and one column per row, headed by the first column's values. Each cell keeps its column's format and colours. |
-| `enableCharts`, `chartView` (`enabled`, `chartType`, `cellRangeCols`, `ignoreCellRange`, `chartNavigatorEnabled`, `chartMiniChartEnabled`, `xLabel`, `yLabel`, `dateLabels`) | A *Table / Chart* toolbar and an integrated chart linked to the rows, of any chart type of AG Grid 34, including `stackedLine`, `normalizedLine`, `funnel`, `coneFunnel` and `pyramid`. The chart a user arranges is saved with the dashboard and restored, unless `ignoreCellRange`. `xLabel` and `yLabel` title the category and number axes; `dateLabels` shows dates as `quarter` (Q3 2024) or `year` (FY 2024). Number axes show short numbers (45B), and cartesian charts zoom. In pivot mode the view is a pivot chart; a transposed table charts its rows of numbers. A line or area of a single row is drawn as columns. A series tooltip heads with the category
-(a fiscal period with `dateLabels`) and shows the value in full, with thousands separators. The Chart button is off while the table has no number column, and a `cellRangeCols` list that names no column is reported. A series column of texts such as `$1.2M`, `(300)` or `12.5%` charts, sorts and filters as numbers and shows as written. `enableCharts: false` turns charting off. |
+| `enableCharts`, `chartView` (`enabled`, `chartType`, `cellRangeCols`, `ignoreCellRange`, `chartNavigatorEnabled`, `chartMiniChartEnabled`, `xLabel`, `yLabel`, `dateLabels`) | The card's Chart toggle and an integrated chart linked to the rows, of any chart type of AG Grid 34, including `stackedLine`, `normalizedLine`, `funnel`, `coneFunnel` and `pyramid`. The chart a user arranges is saved with the dashboard and restored, unless `ignoreCellRange`. `xLabel` and `yLabel` title the category and number axes; `dateLabels` shows dates as `quarter` (Q3 2024) or `year` (FY 2024). Number axes show short numbers (45B), and cartesian charts zoom. In pivot mode the view is a pivot chart; a transposed table charts its rows of numbers. A line or area of a single row is drawn as columns. A series tooltip heads with the category
+(a fiscal period with `dateLabels`) and shows the value in full, with thousands separators. While the table has no number column, the Chart toggle says so and goes back off, and a `cellRangeCols` list that names no column is reported. A series column of texts such as `$1.2M`, `(300)` or `12.5%` charts, sorts and filters as numbers and shows as written. `enableCharts: false` turns charting off. |
 | `enableAdvanced` | `true` opens the Columns panel; `false` hides the side bar. |
 | `emptyValue` | The text of an empty cell, such as `-`. Empty by default. |
 | `columnState`, `filterModel` | The layout and the filters a new card opens with. `columnState` holds parts of an AG Grid grid state (`sort`, `rowGroup`, `pivot`, `aggregation`, `columnOrder`, `columnVisibility`, `columnPinning`, `columnSizing`, `columnGroup`, `filter`, `sideBar`), directly or under `default`; `filterModel` is an AG Grid filter model keyed by column. Only the parts named change: a column's own `rowGroup` stays unless `columnState` sets the row groups. Once a user changes the card, its own saved layout is used instead. |
-| `wsRowIdColumn` | The field that identifies a row across refreshes (default `id`), so changed rows are applied as transactions and `showCellChange` knows which cell moved. |
+| `wsRowIdColumn`, `wsRowIdColumns` | The field that identifies a row across refreshes (default `id`), or several fields whose values joined with `-` make the id, so changed rows are applied as transactions and `showCellChange` knows which cell moved. |
 | `gridEvents`, `enableCellExpressions` | As above. |
 | `enableFormulas` | The Formulas panel, below. On unless `false`. |
 
@@ -317,20 +303,20 @@ panel.
 
 ## The server-side widget (`aggrid-ssrm`)
 
-The widget uses AG Grid's server-side row model. Its endpoint is `POST`, and the widget declares
-the `gridState` body param. The first answer, to an empty `gridState`, gives the columns:
+The widget uses AG Grid's server-side row model. Its endpoint is `POST`. The card's first answer,
+to a request with no grid keys, gives the columns:
 
 ```json
 { "columnDefs": [{ "field": "desk" }, { "field": "notional", "aggFunc": "sum" }], "gridOptions": {} }
 ```
 
-After that, every block the grid needs is a request in `gridState`: AG Grid's
-`IServerSideGetRowsRequest`, which is `startRow`, `endRow`, `rowGroupCols`, `valueCols`,
-`pivotCols`, `pivotMode`, `groupKeys`, `filterModel` and `sortModel`, with `seq` and
-`event: { "type": "getRows" }`. The backend answers with the block:
+After that, every block the grid needs is a query whose JSON body is AG Grid's
+`IServerSideGetRowsRequest`: `startRow`, `endRow`, `rowGroupCols`, `valueCols`, `pivotCols`,
+`pivotMode`, `groupKeys`, `filterModel` and `sortModel`, so a backend written for AG Grid's
+request reads it as it is. The backend answers with the block:
 
 ```json
-{ "seq": 1762250000002, "rowData": [{ "desk": "FX", "notional": 1250000 }], "rowCount": 4, "pivotResultFields": [] }
+{ "rowData": [{ "desk": "FX", "notional": 1250000 }], "rowCount": 4, "pivotResultFields": [] }
 ```
 
 `rowCount` is the number of rows at that level, when the backend knows it. `pivotResultFields` are
@@ -341,14 +327,11 @@ The widget sends one request at a time and gives up on one after 35 seconds.
 `{ "rowData": [...], "rowCount": 250 }`, with no `columnDefs`: the columns are then the fields of
 its rows, with headers made from their names (`trade_id` is *Trade Id*), and that answer is the
 grid's first block, so the grid asks for nothing more until the user scrolls, sorts, filters or
-groups. `pivotFields` is read as `pivotResultFields`. A backend written for AG Grid's request as
-the whole POST body declares its `gridState` param with `"bodyRoot": true`, and Workspace puts the
-request's keys (`startRow`, `endRow`, `sortModel`, `filterModel` and the rest, with the plugin's
-`seq` and `event`) at the top of the body, so the backend reads them as it always has. Its own
-params go in the query string or the body as their `in` says.
+groups. `pivotFields` is read as `pivotResultFields`. The widget's own params go in the query
+string or the body as their `in` says, next to the request's keys.
 
-**Chart of the page.** With `chartView` (or `enableCharts: true`), a *Table / Chart (this page)*
-toolbar shows a chart of the current page's rows, as the table widget's chart view does
+**Chart of the page.** The card's Chart toggle (on from the start with `chartView.enabled`)
+shows a chart of the current page's rows, as the table widget's chart view does
 (`chartType`, `cellRangeCols`, `xLabel`, `yLabel`, `dateLabels`, and the card's chart settings).
 The chart follows the page and its rows when they change, keeping the chart type the user picked.
 `wsRowIdColumns` names several fields that identify a row, as on the streaming widget.
@@ -369,7 +352,6 @@ endpoint takes, as hidden params, and the widget fills the ones it finds:
 
 | Param | Value |
 |---|---|
-| `gridState` | The block request as JSON: `startRow`, `endRow`, `sortModel` and `filterModel`, with `seq`. |
 | `startRow`, `endRow` | The first row and the row after the last. |
 | `offset`, `limit` | The first row and the number of rows. |
 | `sort`, `order` | The first sorted column and `asc` or `desc`. |
@@ -379,10 +361,13 @@ endpoint takes, as hidden params, and the widget fills the ones it finds:
 `{ "offset": "skip", "limit": "top" }`. `blockSize` (default 100) is the number of rows each
 request asks for, and `maxBlocksInCache` (default 20) is the number of blocks the grid keeps.
 
-The grid offers only what reaches the endpoint. Without `gridState` or `filterModel` among the
-declared params, the columns have no filters and the side bar has no Filters panel. Without
-`gridState`, `sortModel` or `sort`, the columns do not sort. A filter or a sort the endpoint is
-never told would leave the rows unchanged.
+A widget that declares none of these params asks its `POST` endpoint for each block with
+`core:data:query`, with `{ "startRow", "endRow", "sortModel", "filterModel" }` as the JSON body.
+
+The grid offers only what reaches the endpoint. A widget that declares block params but not
+`filterModel` has no filters on its columns and no Filters panel in its side bar; without
+`sortModel` or `sort`, its columns do not sort. A filter or a sort the endpoint is never told would
+leave the rows unchanged.
 
 The answer is a list of records, or an object with its rows under `rowData`, `rows`, `items`,
 `results`, `records`, `value` or `data`, or in a pandas format. The total number of rows is read
@@ -391,8 +376,8 @@ from `rowCount`, `lastRow`, `total`, `totalCount`, `total_count`, `count`, `tota
 answer says `hasMore: false`, `has_more: false` or `next: null`. For any other shape,
 `definition.rowsKey` and `definition.totalKey` are dot paths to the rows and the total.
 
-The first block is the answer Workspace already has for the widget's params, so the first screen
-needs no second request. The columns come from that answer's `columnDefs`, from
+With block params, the first block is the answer Workspace already has for the widget's params,
+so the first screen needs no second request. The columns come from that answer's `columnDefs`, from
 `definition.columnsDefs`, or from the keys of its rows. `wsRowIdColumn` or `wsRowIdColumns` name
 the fields that identify a row. A selection of loaded rows can be charted from the context menu;
 the widget has no chart view, because its rows have no pages to chart.
@@ -423,7 +408,7 @@ params by reading them from its URL.
 
 Changes are applied every 150 ms. Changed cells flash with `showCellChange`. The strip above the
 grid shows whether the feed is live, retrying or closed. The widget takes the same configuration
-as the table widget.
+as the table widget, with `maxStreamRows` and `streamNewestFirst`.
 
 ## The file widget (`aggrid-file`)
 
@@ -435,7 +420,6 @@ filters, formulas, charts, exports and the card's settings. The file comes from:
   answer's `Content-Disposition` or the URL. A JSON answer still works too: a JSON file of rows, or
   one that carries a file, `{ "file": { "name": "positions.xlsx", "base64": "..." } }`,
   `{ "file": { "name": "trades.csv", "text": "..." } }`, `{ "csv": "..." }` or `{ "tsv": "..." }`.
-  Files are passed up to 25 MB.
 - **The user's computer**: the **Open file** button, or a file dropped on the card. Such a file
   stays in the card until it is closed or reloaded; it is not saved with the dashboard, because a
   card saves its state, not files. **Add as a table widget** keeps a copy, as the SQL widget's
@@ -453,6 +437,10 @@ header is the first row with more than one value, so a title row above it is ski
 headers become *Column N*, repeated ones get a number, and rows and columns with no value are
 dropped. Numbers, `true` and `false` in text files are read as values. An `.xls` workbook is
 refused with a request to save it as `.xlsx`. Files are read up to 50 MB and 200,000 rows.
+
+When the AI agent reads the card, it gets every row the widget read from the file, not a sample:
+the module gives them to Workspace through `copilotRows`, and the agent loads them into its SQL
+table. The agent never gets the file's bytes.
 
 The widget is standalone, so it can be added without a backend and opened on a file.
 
@@ -506,10 +494,11 @@ shows as formatted text instead of a grid. A backend may name the query param `q
 `sql`.
 
 **Paged on the server** (`data["aggrid-sql"].serverSide: true`, with `pageSize`): for results too
-large for the browser. The widget declares the `gridState` body param too, and the backend answers
-a query with its first page, `{ "rowData": [...], "rowCount": 25000 }`. The grid then uses AG
-Grid's server-side row model: every page, sort and filter is a request with the query and the grid
-state, as the server-side widget sends it. The example backend's `/ag-grid/sql-pages` wraps the
+large for the browser. The backend answers a query with its first page,
+`{ "rowData": [...], "rowCount": 25000 }`. The grid then uses AG Grid's server-side row model:
+every page, sort and filter is AG Grid's request as the JSON body, sent with `core:data:query` as
+the server-side widget sends it, and Workspace adds the query, which is the widget's own body
+param. The example backend's `/ag-grid/sql-pages` wraps the
 query as a subquery and applies the filters, sort and rows around it, with the column names checked
 against the query's own and the values bound as parameters.
 
@@ -518,7 +507,10 @@ against the query's own and the values bound as parameters.
 The `table` widget is also an agent component: the AI agent shows rows in the chat with
 `columnDefs` and `rowData` (at most 1,000 rows), and the user can add the card to a dashboard.
 With `chartView: { "enabled": true, "chartType": "line" }` and `chartDataType` on its columns, the
-card opens as a chart of its rows, which the user can switch to the table.
+card opens as a chart of its rows. The artifact's **Chart** button switches between the table and chart.
+**Grid actions** offers autosize, clear filters and sort, reset columns, transpose and reverse column order.
+The artifact works with the rows supplied by the agent. Registered Workspace connections are available
+to dashboard widgets through their widget definition.
 The plugin's skill, `skills/ag-grid-widgets.md`, tells the agent when each widget fits, how to
 show rows or a chart of them in the chat (`chartView` with `chartDataType` on the columns), and how
 to write `widgets.json` for each widget type.
@@ -529,8 +521,8 @@ to write `widgets.json` for each widget type.
 |---|---|---|
 | `data` | No | The endpoint's answer, at the widget's `dataKey`. |
 | `definition` | No | The widget's `data["<type>"]` object, checked against the definition in `plugin.json`. |
-| `params` | Yes | The widget's params. The widgets write `gridState`, the block params, the `sql` param and `groupBy` params. |
-| `config` | No | The card's settings: `licenseKey`, `theme` and, on the grid widgets, `floatingFilters`. |
+| `params` | Yes, except on the server-side widget | The widget's params. The widgets write the block params, the `sql` param and `groupBy` params. |
+| `config` | Yes, the `chart` setting | The card's settings: `licenseKey`, `theme` and, on the table, server-side, streaming and file widgets, `chart`. |
 | `theme` | No | The site's mode and colour tokens. |
 | `adminSettings` | No | The organization's settings: `licenseKey` and `theme`. |
 | `state` | Yes | The saved grid state, the selection, the last event, the chart view and the editor's query. |
@@ -562,7 +554,7 @@ and `checksum`.
 The package Workspace consumes is the folder `dist/ag-grid/<version>/`:
 
 ```
-dist/ag-grid/3.1.0/
+dist/ag-grid/0.1.0/
   plugin.json                                manifest; version and checksum written by the build
   entry.js                                   the AFM module (entry.module)
   entry.css                                  the styles (entry.styles)
@@ -616,7 +608,7 @@ npm test
 ```
 
 The tests run in Node, with real grids rendered in jsdom. They cover the shared grid code
-(themes, options, expressions, saved state and the grid state channel) in `grid.test.mjs`; each
+(themes, options, expressions and saved state) in `grid.test.mjs`; each
 widget in `table.test.mjs`, `ssrm.test.mjs`, `infinite.test.mjs`, `streaming.test.mjs` and
 `sql.test.mjs`; the SQL completion in `completion.test.mjs`; OpenBQ's table configuration in
 `ag-table-chart.test.mjs`; and the manifest in `manifest.test.mjs`. Drawing charts needs a browser;
@@ -624,10 +616,10 @@ check them on a dashboard.
 
 ## Workspace version
 
-From 3.14.0, the file widget's handle declares `accepts: "file"`, and the server-side widget's
-examples use `bodyRoot`. Both need a Workspace that has them (branch
-`feature/aggrid-plugin-host-support`, commit `98dbe84e`); an older Workspace blocks the version
-when it scans it, because its manifest takes only `accepts: "json"`.
+The widgets ask their endpoint with the permission `core:data:query`
+(finos-labs/finos-workspace#144), and the file widget's handle declares `accepts: "file"` and gives
+the AI agent every row of its file through `copilotRows` (finos-labs/finos-workspace#142). A
+Workspace without them blocks the version when it scans it.
 
 ## The data backend
 

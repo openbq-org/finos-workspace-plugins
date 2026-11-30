@@ -1,13 +1,14 @@
-import { AgCharts } from "ag-charts-enterprise";
-import { axisNumber, canChart, createChartView, defaultChartColumns } from "./ag-table-chart/chartView.js";
-import { DEFAULT_PERIODS, forecastRows, MAX_PERIODS, MIN_POINTS } from "./forecast.js";
+import { canChart, createChartView } from "./ag-table-chart/chartView.js";
 import { agTableChartColumnDefs, changeTrackedColumns, transpose, truncationCheck } from "./ag-table-chart/columns.js";
 import { mountFilterBar } from "./filterBar.js";
 import { chartName } from "./names.js";
 import { ColumnSetupPanel, SETUP_PANEL, savedSetup, withColumnSetup } from "./columnSetup.js";
-import { mountTips, TIPS } from "./tips.js";
 import { FormulasPanel, formulaColumnDefs, formulaColumnsOf, savedFormulas } from "./formulas.js";
+import { queryEndpoint } from "./requests.js";
 import {
+  ACTION_AUTOSIZE,
+  ACTION_CLEAR_FILTERS,
+  ACTION_RESET_COLUMNS,
   applyPresetState,
   applyTheme,
   attachCardActions,
@@ -17,7 +18,6 @@ import {
   compactColumnDefs,
   copilotContextOf,
   createGrid,
-  createStateChannel,
   createTracker,
   displaySettingsOf,
   exportsAllowed,
@@ -27,7 +27,6 @@ import {
   gridStateOf,
   idFieldOf,
   noRowsText,
-  plainCell,
   paginationFor,
   presetStateOf,
   rawCsv,
@@ -36,6 +35,7 @@ import {
   rowIdGetter,
   rowIdOf,
   rowsOf,
+  runGridAction,
   setLicense,
   sizeColumnsToContent,
   withExpressions,
@@ -46,7 +46,6 @@ export const ACTION_DOWNLOAD_CHART = "download-chart";
 export const ACTION_TRANSPOSE = "transpose";
 export const ACTION_REVERSE_COLUMNS = "reverse-columns";
 export const ACTION_ADD_CHART = "add-chart-widget";
-export const ACTION_FORECAST = "forecast";
 export const MAX_CHART_WIDGET_ROWS = 1000;
 
 function plainValue(value) {
@@ -282,7 +281,7 @@ function element(className, style = {}) {
   return node;
 }
 
-export function mountTable({ model, el, signal, experimental, tracker, saved = {}, tips = TIPS.table }) {
+export function mountTable({ model, el, signal, experimental, tracker, saved = {} }) {
   el.replaceChildren();
 
   let columnSetup = savedSetup(saved.columnSetup);
@@ -303,7 +302,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   let currentGridOptions = initial.gridOptions;
   let tracked = [];
   const flashTimers = new Set();
-  const channel = createStateChannel(model);
+  let answered = null;
   let gridRestored = false;
 
   const invoke = async (command, message) => {
@@ -363,9 +362,8 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   body.append(gridEl, chartEl);
 
   const chartsOn = table.enableCharts !== false;
-  const wantsChartView = chartsOn && (table.enableCharts === true || Boolean(table.chartView));
-  const toolbar = wantsChartView ? element("ag-table-chart-toolbar") : null;
-  if (toolbar) container.appendChild(toolbar);
+  const capabilities = model.get("capabilities");
+  const frameControls = Array.isArray(capabilities) && !capabilities.includes("core:ui:button");
   container.appendChild(body);
   el.appendChild(container);
 
@@ -383,7 +381,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
           formulas = savedFormulas(list);
           tracker.state.formulas = formulas;
           tracker.persist();
-          const data = model.get("data");
+          const data = answered ?? model.get("data");
           if (data !== undefined && data !== null) apply(normalizeData(data, defOf(), transposedChoice, formulas));
         },
       },
@@ -407,7 +405,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
           columnSetup = savedSetup(next);
           tracker.state.columnSetup = columnSetup;
           tracker.persist();
-          const data = model.get("data");
+          const data = answered ?? model.get("data");
           if (data !== undefined && data !== null) apply(normalizeData(data, defOf(), transposedChoice, formulas));
         },
       },
@@ -430,17 +428,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   const detachActions = attachCardActions(api, model);
   const detachShortcuts = attachSelectionShortcuts(api, gridEl);
   const filterBar = mountFilterBar(api, container, { before: body, enabled: () => (model.get("config") || {}).filterBar !== false });
-  if (saved.tipsDone === true) tracker.state.tipsDone = true;
-  const tipStrip = mountTips(container, {
-    tips,
-    model,
-    done: saved.tipsDone === true,
-    before: container.firstChild,
-    onDone: () => {
-      tracker.state.tipsDone = true;
-      tracker.persist();
-    },
-  });
   const updateOverlay = () => {
     if (!api.isDestroyed()) api.setGridOption("overlayNoRowsTemplate", `<span class="ag-overlay-no-rows-center">${noRowsText(api)}</span>`);
   };
@@ -454,57 +441,63 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     rowGroupOpened: (e) => ({ rowId: e.node?.id, key: e.node?.key, expanded: e.expanded }),
   };
   const sendState = (event) => {
-    if (api.isDestroyed() || !channel.declared) return;
-    const sent = channel.send(gridStateOf(api, { type: event.type, ...(detailOf[event.type]?.(event) ?? {}) }));
-    if (sent.error) notify("warning", sent.error);
+    if (api.isDestroyed()) return;
+    queryEndpoint(experimental, gridStateOf(api, { type: event.type, ...(detailOf[event.type]?.(event) ?? {}) }))
+      .then((data) => {
+        if (api.isDestroyed() || data === undefined || data === null) return;
+        answered = data;
+        apply(normalizeData(data, defOf(), transposedChoice, formulas));
+      })
+      .catch((error) => notify("warning", error instanceof Error ? error.message : String(error)));
   };
   for (const name of events) api.addEventListener(name, sendState);
 
-  let chartView = null;
-  if (toolbar) {
-    const buttons = {};
-    const setPressed = () => {
-      buttons.table.setAttribute("aria-pressed", String(!chartView.isOpen));
-      buttons.chart.setAttribute("aria-pressed", String(chartView.isOpen));
-      updateChartButton();
-    };
-    for (const [key, label] of [["table", "Table"], ["chart", "Chart"]]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "ag-table-chart-toolbar-button";
-      button.textContent = label;
-      button.addEventListener("click", () => {
-        if (key === "chart") chartView.open();
-        else chartView.close();
-        setPressed();
-      });
-      buttons[key] = button;
-      toolbar.appendChild(button);
+  const chartSetting = () => (model.get("config") || {}).chart;
+  const setChartSetting = (on) => {
+    try {
+      model.set("config", { ...(model.get("config") || {}), chart: on });
+      Promise.resolve(model.save_changes()).catch(() => {});
+    } catch {}
+  };
+  const chartFirst = (frameControls ? saved.chartView?.open : undefined) ?? chartSetting() ?? table.chartView?.enabled === true;
+  let chartButton = null;
+  const chartView = chartsOn
+    ? createChartView({
+        api,
+        gridEl,
+        chartEl,
+        chartView: table.chartView ?? {},
+        saved: { ...(saved.chartView ?? {}), open: chartFirst },
+        mode: theme.mode === "dark" ? "dark" : "light",
+        onChange: (value) => {
+          chartButton?.setAttribute("aria-pressed", String(value.open));
+          tracker.state.chartView = value;
+          tracker.persist();
+        },
+        settings: () => chartSettingsOf(model),
+        onProblem: (text) => notify("warning", text),
+      })
+    : null;
+  const showChart = (on) => {
+    if (on === (chartView?.isOpen ?? false)) return true;
+    if (!on) {
+      chartView.close();
+      return true;
     }
-    chartView = createChartView({
-      api,
-      gridEl,
-      chartEl,
-      chartView: table.chartView ?? {},
-      saved: saved.chartView,
-      mode: theme.mode === "dark" ? "dark" : "light",
-      onChange: (value) => {
-        tracker.state.chartView = value;
-        tracker.persist();
-      },
-      settings: () => chartSettingsOf(model),
-      onProblem: (text) => notify("warning", text),
-    });
-    setPressed();
-  }
-
-  /** The Chart button is off while no column can be charted. */
-  function updateChartButton() {
-    const button = toolbar?.querySelector(".ag-table-chart-toolbar-button:last-child");
-    if (!button || api.isDestroyed()) return;
-    const off = !chartView?.isOpen && !canChart(api, table.chartView ?? {});
-    button.disabled = off;
-    button.title = off ? "No series data to chart: the table has no number column." : "";
+    if (!chartView) notify("info", "Charts are off for this widget.");
+    else if (!canChart(api, table.chartView ?? {})) notify("info", "No series data to chart: the table has no number column.");
+    else {
+      chartView.open();
+      return true;
+    }
+    return false;
+  };
+  const onChartSetting = () => {
+    if (!showChart(chartSetting() === true)) setChartSetting(false);
+  };
+  if (!frameControls) {
+    if (chartView && chartFirst && chartSetting() === undefined) setChartSetting(true);
+    model.on("change:config", onChartSetting);
   }
 
   const downloadChart = async () => {
@@ -549,107 +542,70 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     if (made.truncated) notify("info", `The new widget holds the first ${MAX_CHART_WIDGET_ROWS.toLocaleString("en-US")} rows of the chart.`);
   };
 
-  let forecastPanel = null;
-  const closeForecast = () => {
-    forecastPanel?.chart?.destroy?.();
-    forecastPanel?.el.remove();
-    forecastPanel = null;
-  };
-  /** The forecast of the chart's first series (or the table's first number column) over its category. */
-  const showForecast = () => {
-    closeForecast();
-    let columns = [];
-    try {
-      const models = api.getChartModels?.() ?? [];
-      const chartModel = models.find((m) => m.chartId === chartToDownload(models.map((m) => m.chartId), chartView));
-      columns = (chartModel?.cellRange?.columns ?? []).map((c) => (typeof c === "string" ? c : c?.getColId?.())).filter(Boolean);
-    } catch {
-      columns = [];
-    }
-    if (columns.length < 2) columns = defaultChartColumns(api, table.chartView ?? {});
-    const [category, series] = columns;
-    if (!category || !series) {
-      notify("info", "A forecast needs a category or date column and a number column.");
-      return;
-    }
-    let points = [];
-    api.forEachNodeAfterFilterAndSort((node) => {
-      if (node.group || !node.data) return;
-      const y = api.getCellValue({ rowNode: node, colKey: series });
-      const x = plainCell(api.getCellValue({ rowNode: node, colKey: category }));
-      if (typeof y === "number" && Number.isFinite(y) && x !== null) points.push({ x, y });
-    });
-    const sortable = points.every((p) => typeof p.x === "number") || points.every((p) => typeof p.x === "string" && /^\d{4}-\d{2}-\d{2}/.test(p.x));
-    if (sortable) points = points.sort((a, b) => (a.x < b.x ? -1 : a.x > b.x ? 1 : 0));
-    const periods = Math.min(MAX_PERIODS, Math.max(1, Number((model.get("config") || {}).forecastPeriods) || DEFAULT_PERIODS));
-    const made = forecastRows(points, periods);
-    if (!made) {
-      notify("info", `A forecast needs at least ${MIN_POINTS} rows with a number.`);
-      return;
-    }
-    const name = (id) => api.getDisplayNameForColumn(api.getColumn(id), "header") || id;
-    const panel = element("ag-grid-forecast", { position: "absolute", inset: "0", display: "flex", flexDirection: "column", zIndex: "5" });
-    const head = element("ag-grid-forecast-head");
-    const title = element("ag-grid-forecast-title");
-    title.textContent = `Forecast of ${name(series)}: the next ${periods} periods, with a 95% band (Holt's linear trend, computed in the browser)`;
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "ag-grid-forecast-close";
-    close.textContent = "Close";
-    close.addEventListener("click", closeForecast);
-    head.append(title, close);
-    const chartHost = element("ag-grid-forecast-chart", { flex: "1 1 auto", minHeight: "0" });
-    panel.append(head, chartHost);
-    body.appendChild(panel);
-    let chart = null;
-    try {
-      chart = AgCharts.create({
-        container: chartHost,
-        data: made.rows,
-        theme: (model.get("theme") || {}).mode === "dark" ? "ag-default-dark" : "ag-default",
-        background: { fill: "transparent" },
-        legend: { position: "top" },
-        series: [
-          { type: "range-area", xKey: "x", yLowKey: "lower", yHighKey: "upper", yName: "95% band", fillOpacity: 0.2, strokeOpacity: 0 },
-          { type: "line", xKey: "x", yKey: "actual", yName: name(series), marker: { enabled: false } },
-          { type: "line", xKey: "x", yKey: "forecast", yName: "Forecast", lineDash: [6, 4], marker: { enabled: false } },
-        ],
-        axes: [
-          { type: "category", position: "bottom", title: { text: name(category) } },
-          { type: "number", position: "left", label: { formatter: ({ value }) => axisNumber(value) } },
-        ],
-      });
-    } catch (error) {
-      console.warn("ag-grid forecast chart:", error?.message);
-    }
-    forecastPanel = { el: panel, chart, rows: made.rows };
-  };
 
   const setTransposed = (on) => {
     transposedChoice = on;
     tracker.state.transposed = on;
     tracker.persist();
     if (on && chartView?.isOpen) chartView.close();
-    const data = model.get("data");
+    const data = answered ?? model.get("data");
     if (data !== undefined && data !== null) apply(normalizeData(data, defOf(), transposedChoice, formulas));
   };
 
-  const onAction = (event) => {
-    if (event?.kind !== "workspace-event" || event.name !== "action" || api.isDestroyed()) return;
-    if (event.id === ACTION_DOWNLOAD_CHART) {
+  const runTableAction = (id) => {
+    if (api.isDestroyed()) return;
+    if (id === ACTION_DOWNLOAD_CHART) {
       downloadChart().catch((error) => notify("warning", `The chart was not downloaded: ${error?.message ?? error}`));
-    } else if (event.id === ACTION_TRANSPOSE) {
+    } else if (id === ACTION_TRANSPOSE) {
       setTransposed(!(transposedChoice ?? table.transpose === true));
-    } else if (event.id === ACTION_FORECAST) {
-      showForecast();
-    } else if (event.id === ACTION_ADD_CHART) {
+    } else if (id === ACTION_ADD_CHART) {
       addChartWidget().catch((error) => notify("warning", `The chart was not added: ${error?.message ?? error}`));
-    } else if (event.id === ACTION_REVERSE_COLUMNS) {
+    } else if (id === ACTION_REVERSE_COLUMNS) {
       const order = api.getAllGridColumns().map((c) => c.getColId());
       api.applyColumnState({ state: order.reverse().map((colId) => ({ colId })), applyOrder: true });
     }
   };
+  const onAction = (event) => {
+    if (event?.kind === "workspace-event" && event.name === "action") runTableAction(event.id);
+  };
   model.on("msg:custom", onAction);
+
+  if (frameControls) {
+    const controls = document.createElement("div");
+    controls.className = "ag-artifact-controls";
+    const button = (label, act) => {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.textContent = label;
+      control.addEventListener("click", act);
+      return control;
+    };
+    if (chartView) {
+      chartButton = button("Chart", () => showChart(!chartView.isOpen));
+      chartButton.setAttribute("aria-pressed", String(chartView.isOpen));
+      controls.append(chartButton);
+    }
+    const menu = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Grid actions";
+    const choices = document.createElement("div");
+    [
+      ["Autosize columns", () => runGridAction(api, ACTION_AUTOSIZE)],
+      ["Clear filters and sort", () => runGridAction(api, ACTION_CLEAR_FILTERS)],
+      ["Reset columns", () => runGridAction(api, ACTION_RESET_COLUMNS)],
+      ["Transpose", () => runTableAction(ACTION_TRANSPOSE)],
+      ["Reverse column order", () => runTableAction(ACTION_REVERSE_COLUMNS)],
+    ].forEach(([label, act]) => {
+      choices.append(button(label, () => {
+        act();
+        menu.open = false;
+        summary.focus();
+      }));
+    });
+    menu.append(summary, choices);
+    controls.append(menu);
+    container.prepend(controls);
+  }
 
   const flash = (changes, deltas) => {
     if (!changes.size) return;
@@ -705,9 +661,13 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     idField = idFieldOf(next.table);
     tracked = next.transposed ? [] : changeTrackedColumns(next.table.columnsDefs);
     if (next.baseColumnDefs) baseColumnDefs = next.baseColumnDefs;
-    if (next.columnsKey !== currentColumnsKey) {
+    if (next.transposed || next.columnsKey !== currentColumnsKey) {
+      const order = next.transposed && next.columnsKey === currentColumnsKey
+        ? api.getColumnState().map(({ colId }) => ({ colId }))
+        : null;
       currentColumnsKey = next.columnsKey;
       api.setGridOption("columnDefs", next.columnDefs);
+      if (order) api.applyColumnState({ state: order, applyOrder: true });
     }
     setRows(next.rowData, next.transposed);
     if (!gridRestored && hasData && (api.getColumns() || []).length) {
@@ -721,15 +681,18 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
       tracker.gridRestored();
     }
     chartView?.refresh();
-    updateChartButton();
   };
 
   apply(initial, model.get("data") !== undefined && model.get("data") !== null);
 
   const onDataChange = () => {
-    const data = model.get("data");
+    const data = answered ?? model.get("data");
     if (data === undefined || data === null) return;
     apply(normalizeData(data, defOf(), transposedChoice, formulas));
+  };
+  const onData = () => {
+    answered = null;
+    onDataChange();
   };
 
   let chartSettings = JSON.stringify(chartSettingsOf(model));
@@ -756,7 +719,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     if (activeRules.length && !api.isDestroyed()) api.redrawRows();
   };
 
-  model.on("change:data", onDataChange);
+  model.on("change:data", onData);
   model.on("change:definition", onDataChange);
   model.on("change:theme", onThemeChange);
   model.on("change:config", onThemeChange);
@@ -764,10 +727,11 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
 
   signal.addEventListener("abort", () => {
     model.off("msg:custom", onAction);
-    model.off("change:data", onDataChange);
+    model.off("change:data", onData);
     model.off("change:definition", onDataChange);
     model.off("change:theme", onThemeChange);
     model.off("change:config", onThemeChange);
+    model.off("change:config", onChartSetting);
     model.off("change:params", onParamsChange);
     for (const timer of flashTimers) clearTimeout(timer);
     flashTimers.clear();
@@ -777,9 +741,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     detachActions();
     detachShortcuts();
     filterBar.destroy();
-    tipStrip.destroy();
     chartView?.destroy();
-    closeForecast();
     api.destroy();
   });
 
@@ -789,7 +751,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     setRows,
     idField: () => idField,
     chartOpen: () => chartView?.isOpen ?? false,
-    forecast: () => forecastPanel?.rows ?? null,
   };
 }
 

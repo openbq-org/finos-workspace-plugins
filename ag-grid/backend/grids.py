@@ -1,5 +1,4 @@
 CATEGORY = "AgGrid widget types"
-STATE_PARAM = {"paramName": "gridState", "type": "text", "label": "Grid state", "show": False, "in": "body", "value": ""}
 SQL_PARAM = {
     "paramName": "sql",
     "type": "text",
@@ -45,38 +44,26 @@ WIDGETS = {
         "aggrid-table",
         "/ag-grid/positions",
         method="POST",
-        params=[STATE_PARAM],
         data={"aggrid-table": {"gridEvents": ["cellValueChanged"]}},
         gridData={"w": 40, "h": 10},
     ),
     "aggrid_ssrm": widget(
         "Trades, server-side",
-        "aggrid-ssrm: 20,000 trades paged, sorted, filtered, grouped, aggregated and pivoted by the backend; prices change through server-side transactions; a chart of the current page",
+        "aggrid-ssrm: 20,000 trades paged, sorted, filtered, grouped, aggregated and pivoted by the backend, which takes AG Grid's request as the body; prices change through server-side transactions; a chart of the current page",
         "aggrid-ssrm",
         "/ag-grid/trades/ssrm",
         method="POST",
-        params=[STATE_PARAM],
         data={
             "aggrid-ssrm": {"pageSize": 20, "wsRowIdColumn": "id", "chartView": {"enabled": False, "chartType": "groupedColumn", "cellRangeCols": {"groupedColumn": ["id", "notional"]}}},
             "streamEndpoint": "/ag-grid/trades/updates",
         },
         gridData={"w": 40, "h": 24},
     ),
-    "aggrid_ssrm_body": widget(
-        "Trades, server-side (request in the body)",
-        "aggrid-ssrm for a backend that takes the grid's request as the whole body: the gridState param has bodyRoot, so startRow, sortModel and the rest arrive at the top of the body",
-        "aggrid-ssrm",
-        "/ag-grid/trades/ssrm-body",
-        method="POST",
-        params=[{**STATE_PARAM, "bodyRoot": True}],
-        data={"aggrid-ssrm": {"pageSize": 50, "wsRowIdColumn": "id"}},
-        gridData={"w": 40, "h": 24},
-    ),
     "aggrid_infinite_state": infinite(
-        "Trades, infinite (grid state)",
-        "aggrid-infinite over a POST endpoint: each block is the gridState body param, answered with rowData and rowCount",
+        "Trades, infinite (request in the body)",
+        "aggrid-infinite over a POST endpoint: each block's startRow, endRow, sortModel and filterModel are the JSON body, answered with rowData and rowCount",
         "/ag-grid/trades/infinite/state",
-        [STATE_PARAM],
+        [],
         method="POST",
     ),
     "aggrid_infinite_rest": infinite(
@@ -129,11 +116,11 @@ WIDGETS = {
     ),
     "aggrid_sql_pages": widget(
         "Trades SQL, paged on the server",
-        "aggrid-sql with serverSide: every page, sort and filter of the result is a request with the query and the grid state",
+        "aggrid-sql with serverSide: every page, sort and filter of the result is AG Grid's request in the body, with the query",
         "aggrid-sql",
         "/ag-grid/sql-pages",
         method="POST",
-        params=[SQL_PARAM, STATE_PARAM],
+        params=[SQL_PARAM],
         data={"aggrid-sql": {"serverSide": True, "pageSize": 100}},
         gridData={"w": 40, "h": 28},
     ),

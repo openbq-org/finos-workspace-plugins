@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { experimental, liveApi, makeModel, mount, notifications, settle } from "./dom.mjs";
-import { STATE_PARAM } from "../src/grid.js";
 import plugin, { cellChanges, chartFilename, chartToDownload, dataUrlBytes, normalizeData, PAGINATE_ABOVE } from "../src/table.js";
 
 const columnDefs = [
@@ -16,11 +15,11 @@ const rows = [
   { id: 3, name: "Carol", sales: 175 },
 ];
 
-async function render(values) {
+async function render(values, host = experimental) {
   const model = makeModel(values);
   const { el, abort } = mount();
   const exposed = plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal, experimental });
+  await plugin.render({ model, el, signal: abort.signal, experimental: host });
   await settle();
   return { model, el, abort, exposed };
 }
@@ -44,6 +43,27 @@ test("cellChanges finds up and down moves by row id", () => {
   const changes = cellChanges([{ id: "a", p: 10 }, { id: "b", p: 5 }], [{ id: "a", p: 11 }, { id: "b", p: 4 }], [{ field: "p", compareField: "p" }]);
   assert.equal(changes.get("a|p"), "up");
   assert.equal(changes.get("b|p"), "down");
+});
+
+test("the transposed table updates headers and cells when the endpoint returns the same shape", async () => {
+  const definition = { transpose: true, columnsDefs: [{ field: "symbol" }, { field: "company" }] };
+  const { model, el, abort } = await render({
+    data: [{ symbol: "AAPL", company: "Apple" }, { symbol: "NVDA", company: "Nvidia" }],
+    definition,
+  });
+  try {
+    const api = await liveApi(el);
+    assert.equal(api.getColumn("__r0").getColDef().headerName, "AAPL");
+    assert.match(el.querySelector(".ag-center-cols-container").textContent, /Apple/);
+    api.applyColumnState({ state: [{ colId: "__field" }, { colId: "__r1" }, { colId: "__r0" }], applyOrder: true });
+    model.push("data", [{ symbol: "MSFT", company: "Microsoft" }, { symbol: "NVDA", company: "Nvidia" }]);
+    await settle();
+    assert.equal(api.getColumn("__r0").getColDef().headerName, "MSFT");
+    assert.match(el.querySelector(".ag-center-cols-container").textContent, /Microsoft/);
+    assert.deepEqual(api.getColumnState().map(({ colId }) => colId), ["__field", "__r1", "__r0"]);
+  } finally {
+    abort.abort();
+  }
 });
 
 test("the table renders with row groups, pivot and the side bar, exports raw values and tells the Copilot", async () => {
@@ -85,27 +105,37 @@ test("data that arrives after the first render keeps row ids, pages above 100 ro
   abort.abort();
 });
 
-test("grid events write the grid state to the declared body param, and a transaction answer changes rows", async () => {
+test("grid events send the grid state with core:data:query, and the answer changes the rows", async () => {
   const textColumns = columnDefs.map((def) => (def.field === "name" ? { ...def, filter: "agTextColumnFilter" } : def));
-  const { model, abort, exposed } = await render({ data: { columnDefs: textColumns, rowData: rows }, params: { [STATE_PARAM]: "" }, definition: { gridEvents: ["filterChanged", "cellClicked"] } });
-  const before = model.writes.filter(([key]) => key === "params").length;
+  const book = [...rows.map((row) => (row.id === 2 ? { ...row, sales: 999 } : row)), { id: 4, name: "Dee", sales: 1 }];
+  const sent = [];
+  const host = {
+    async invoke(name, message) {
+      if (name !== "core:data:query") return experimental.invoke(name, message);
+      sent.push(message.body);
+      return [sent.length === 1 ? { transaction: { update: [{ id: 2, name: "Bob", sales: 999 }], add: [{ id: 4, name: "Dee", sales: 1 }] } } : { columnDefs: textColumns, rowData: book }, []];
+    },
+  };
+  const { model, abort, exposed } = await render({ data: { columnDefs: textColumns, rowData: rows }, definition: { gridEvents: ["filterChanged", "cellClicked"] } }, host);
   const filterInput = { name: { filterType: "text", type: "contains", filter: "o" } };
   const gridApi = await liveApi();
   gridApi.setFilterModel(filterInput);
   await settle(50);
-  const writes = model.writes.filter(([key]) => key === "params");
-  assert.equal(writes.length, before + 1);
-  const state = JSON.parse(writes.at(-1)[1][STATE_PARAM]);
-  assert.equal(state.event.type, "filterChanged");
-  assert.deepEqual(state.filterModel, filterInput);
-  assert.equal(typeof state.seq, "number");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].event.type, "filterChanged");
+  assert.deepEqual(sent[0].filterModel, filterInput);
+  assert.equal(sent[0].selectedRowCount, 0);
+  assert.equal("seq" in sent[0], false);
+  assert.deepEqual(model.writes.filter(([key]) => key === "params"), []);
 
-  model.push("data", { transaction: { update: [{ id: 2, name: "Bob", sales: 999 }], add: [{ id: 4, name: "Dee", sales: 1 }] } });
-  await settle();
   gridApi.setFilterModel(null);
   await settle(50);
+  assert.equal(sent.length, 2);
   assert.equal(exposed.copilotContext().stats.sales.max, 1234567.5);
   assert.equal(exposed.copilotContext().rowCount, 4);
+  model.push("definition", { gridEvents: ["filterChanged", "cellClicked"], enableCharts: false });
+  await settle(50);
+  assert.equal(exposed.copilotContext().rowCount, 4, "a change of settings keeps the backend's last answer");
   abort.abort();
 });
 
@@ -119,12 +149,12 @@ test("a chart view opened before its data arrives draws the chart once the rows 
   const { model, el, abort } = await render({ data: undefined, definition });
   try {
     const chartEl = el.querySelector(".ag-table-chart-chart");
-    assert.deepEqual([...el.querySelectorAll(".ag-table-chart-toolbar-button")].map((b) => b.getAttribute("aria-pressed")), ["false", "true"]);
     assert.equal(chartEl.children.length, 0);
     model.push("data", [{ name: "Ethereum", tvl: 45e9 }, { name: "Bitcoin", tvl: 35e9 }]);
     await settle(150);
     assert.ok(chartEl.children.length > 0, "the chart is drawn");
     assert.equal(model.get("state").chartView.open, true);
+    assert.equal(model.get("config").chart, true, "the card's Chart toggle shows as on");
   } finally {
     abort.abort();
     await settle(100);
@@ -256,16 +286,10 @@ test("the theme follows the site's mode and colours, and the card's base theme",
   abort.abort();
 });
 
-test("the card's actions show floating filters, clear the filters and sort, and autosize the columns", async () => {
+test("the card's menu clears the filters and sort, and autosizes the columns", async () => {
   const { model, el, abort } = await render({ data: { columnDefs, rowData: rows } });
   try {
     const api = await liveApi(el);
-    assert.equal(el.querySelector(".ag-floating-filter"), null);
-
-    model.push("config", { floatingFilters: true });
-    await settle();
-    assert.ok(el.querySelector(".ag-floating-filter"));
-
     api.setFilterModel({ name: { filterType: "set", values: ["Bob", "Carol"] } });
     api.applyColumnState({ state: [{ colId: "sales", sort: "desc" }] });
     await settle();
@@ -278,10 +302,6 @@ test("the card's actions show floating filters, clear the filters and sort, and 
 
     model.emit("msg:custom", { kind: "workspace-event", name: "action", id: "autosize" });
     await settle();
-
-    model.push("config", { floatingFilters: false });
-    await settle();
-    assert.equal(el.querySelector(".ag-floating-filter"), null);
   } finally {
     abort.abort();
   }
@@ -289,64 +309,52 @@ test("the card's actions show floating filters, clear the filters and sort, and 
   assert.equal(model.listenerCount("change:config"), 0);
 });
 
-test("the Filters tool panel is AG Grid 34's, and the Advanced Filter replaces it and the column filters while it is on", async () => {
+test("the Filters tool panel is AG Grid 34's, and AG Grid's own Advanced Filter replaces it when the backend turns it on", async () => {
   const warnings = [];
   const warn = console.warn;
   console.warn = (...args) => warnings.push(args.join(" "));
-  const { model, el, abort } = await render({ data: { columnDefs, rowData: rows } });
+  const plain = await render({ data: { columnDefs, rowData: rows } });
   try {
-    const api = await liveApi(el);
+    const api = await liveApi(plain.el);
     assert.deepEqual(api.getGridOption("sideBar").toolPanels.map((p) => p.id ?? p), ["columns", "filters-new", "formulas", "column-setup"]);
     assert.equal(api.getGridOption("enableFilterHandlers"), true);
     assert.notEqual(api.getGridOption("enableAdvancedFilter"), true);
-    api.openToolPanel("filters-new");
-    await settle();
-    assert.equal(api.getOpenedToolPanel(), "filters-new");
-
-    model.push("config", { advancedFilter: true });
-    await settle();
+  } finally {
+    plain.abort.abort();
+    await settle(50);
+  }
+  const advanced = { filterType: "join", type: "OR", conditions: [
+    { filterType: "text", colId: "name", type: "equals", filter: "Bob" },
+    { filterType: "number", colId: "sales", type: "greaterThan", filter: 1000 },
+  ] };
+  const { model, el, abort } = await render({ data: { columnDefs, rowData: rows, gridOptions: { enableAdvancedFilter: true } } });
+  try {
+    const api = await liveApi(el);
     assert.equal(api.getGridOption("enableAdvancedFilter"), true);
     assert.deepEqual(api.getGridOption("sideBar").toolPanels.map((p) => p.id ?? p), ["columns", "formulas", "column-setup"]);
-    assert.ok(el.querySelector(".ag-advanced-filter"), "the expression bar shows above the grid");
-    const advanced = { filterType: "join", type: "OR", conditions: [
-      { filterType: "text", colId: "name", type: "equals", filter: "Bob" },
-      { filterType: "number", colId: "sales", type: "greaterThan", filter: 1000 },
-    ] };
+    assert.ok(el.querySelector(".ag-advanced-filter"), "AG Grid's expression bar shows above the grid");
     api.setAdvancedFilterModel(advanced);
     await settle();
     assert.deepEqual(api.getRenderedNodes().map((n) => n.id).sort(), ["1", "2"]);
     assert.deepEqual(model.get("state").filterModel, advanced);
     await settle(400);
     assert.deepEqual(model.get("state").grid?.filter?.advancedFilterModel, advanced, "the filter is saved with the card");
-
-    model.push("config", { advancedFilter: false });
-    await settle();
-    assert.equal(api.getGridOption("enableAdvancedFilter"), false);
-    assert.deepEqual(api.getGridOption("sideBar").toolPanels.map((p) => p.id ?? p), ["columns", "filters-new", "formulas", "column-setup"]);
-    assert.equal(api.getDisplayedRowCount(), 3);
-    assert.equal(el.querySelector(".ag-advanced-filter"), null);
   } finally {
     console.warn = warn;
     abort.abort();
   }
   assert.deepEqual(warnings.filter((w) => /AG Grid/.test(w)), []);
-});
-
-test("a card saved with the Advanced Filter on opens with it, its filter applied", async () => {
-  const advanced = { filterType: "text", colId: "name", type: "startsWith", filter: "c" };
-  const { el, abort } = await render({ data: { columnDefs, rowData: rows }, config: { advancedFilter: true }, state: { grid: { filter: { advancedFilterModel: advanced } } } });
+  const reopened = await render({ data: { columnDefs, rowData: rows, gridOptions: { enableAdvancedFilter: true } }, state: { grid: { filter: { advancedFilterModel: advanced } } } });
   try {
-    const api = await liveApi(el);
-    assert.equal(api.getGridOption("enableAdvancedFilter"), true);
-    assert.deepEqual(api.getGridOption("sideBar").toolPanels.map((p) => p.id ?? p), ["columns", "formulas", "column-setup"]);
+    const api = await liveApi(reopened.el);
     assert.deepEqual(api.getAdvancedFilterModel(), advanced);
-    assert.equal(api.getDisplayedRowCount(), 1);
+    assert.equal(api.getDisplayedRowCount(), 2);
   } finally {
-    abort.abort();
+    reopened.abort.abort();
   }
 });
 
-test("a card that never toggled floating filters keeps the backend's choice", async () => {
+test("the backend's defaultColDef decides the floating filters", async () => {
   const { el, abort } = await render({ data: { columnDefs, rowData: rows, gridOptions: { defaultColDef: { floatingFilter: true } } } });
   try {
     assert.ok(el.querySelector(".ag-floating-filter"));

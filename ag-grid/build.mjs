@@ -59,7 +59,7 @@ function listingDigest(paths) {
 }
 
 const checksum = listingDigest(files(out));
-writeFileSync(join(out, "plugin.json"), `${JSON.stringify({ ...manifest, version: pkg.version, checksum }, null, 2)}\n`);
+writeFileSync(join(out, "plugin.json"), `${JSON.stringify({ ...manifest, version: pkg.version, checksum })}\n`);
 
 console.log(`built ${relative(root, out)}: entry.js ${(statSync(join(out, "entry.js")).size / 1024).toFixed(0)} KiB`);
 console.log(`checksum ${checksum}`);

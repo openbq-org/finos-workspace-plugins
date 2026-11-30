@@ -1,6 +1,12 @@
 export const ANSWER_TIMEOUT_MS = 35_000;
 export const REFUSAL_GRACE_MS = 1_000;
 
+export async function queryEndpoint(experimental, body, timeout = ANSWER_TIMEOUT_MS) {
+  if (!experimental?.invoke) throw new Error("Host commands are unavailable.");
+  const [value] = await experimental.invoke("core:data:query", { body }, { timeout });
+  return value;
+}
+
 export function sameParam(a, b) {
   if ((a !== null && typeof a === "object") || (b !== null && typeof b === "object")) return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   return String(a ?? "") === String(b ?? "");
@@ -32,7 +38,7 @@ export function createParamRequests({ model, signal, timeoutMs = ANSWER_TIMEOUT_
     if (holds(job)) {
       job.armed = true;
       const data = model.get("data");
-      if (data !== undefined && data !== null && (!job.accept || job.accept(data))) finish({ data });
+      if (data !== undefined && data !== null) finish({ data });
       return;
     }
     model.set("params", { ...(model.get("params") || {}), ...job.patch });
@@ -52,7 +58,6 @@ export function createParamRequests({ model, signal, timeoutMs = ANSWER_TIMEOUT_
     if (!active?.armed) return;
     const data = model.get("data");
     if (data === undefined || data === null) return;
-    if (active.accept && !active.accept(data)) return;
     finish({ data });
   };
 
@@ -65,9 +70,9 @@ export function createParamRequests({ model, signal, timeoutMs = ANSWER_TIMEOUT_
   });
 
   return {
-    request({ patch, accept, refused = "The host refused the request." }) {
+    request({ patch, refused = "The host refused the request." }) {
       return new Promise((done) => {
-        queue.push({ patch, accept, refused, done, armed: false });
+        queue.push({ patch, refused, done, armed: false });
         pump();
       });
     },

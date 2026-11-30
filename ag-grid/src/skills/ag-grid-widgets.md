@@ -32,7 +32,7 @@ Use `ag-grid/table` to show rows in the conversation. The user can add the card 
 - `rowData` is the rows: objects of strings, numbers, booleans or nulls. At most 1,000 rows, and a value at most 500 characters.
 - `columnDefs` is optional. Leave it out and the columns are the keys of the rows, with numbers right-aligned and formatted. Give it when you want other headers (`headerName`), an order, a `width`, or `type: "numericColumn"` for a number that arrives as text.
 - A `field` is the key of the row's value. Keys that are not in `columnDefs` are not shown.
-- **A chart**: add `chartView: { enabled: true, chartType }` and mark one column `chartDataType: "category"` (the axis) and the value columns `"series"`. Chart types include `groupedColumn`, `stackedColumn`, `groupedBar`, `line`, `stackedLine`, `area`, `stackedArea`, `pie`, `donut`, `scatter`, `bubble`, `histogram`, `waterfall`, `treemap`, `heatmap`, `funnel` and `columnLineCombo`. The card opens as the chart; the user can switch to the table.
+- **A chart**: add `chartView: { enabled: true, chartType }` and mark one column `chartDataType: "category"` (the axis) and the value columns `"series"`. Chart types include `groupedColumn`, `stackedColumn`, `groupedBar`, `line`, `stackedLine`, `area`, `stackedArea`, `pie`, `donut`, `scatter`, `bubble`, `histogram`, `waterfall`, `treemap`, `heatmap`, `funnel` and `columnLineCombo`. The artifact opens as the chart, and its Chart button switches between the table and chart. Grid actions apply to the supplied rows.
 
 ## Writing widgets.json for these widgets
 
@@ -41,11 +41,11 @@ The `type` is the AgGrid type, and the widget's options go in `data["<type>"]`, 
 - **Table and streaming** (`data["aggrid-table"]`, `data["aggrid-streaming"]`): `columnsDefs` with `field`, `headerName`, `formatterFn` (`int`, `none`, `percent`, `normalized`, `normalizedPercent`, `dateToYear`, `compact` for 45.00B), `decimalPlaces`, `prefix`, `suffix`, `renderFn` (`greenRed`, `columnColor` with `colorRules`, `titleCase`, `hoverCard`, `cellOnClick`, `showCellChange`), `sparkline`, `chartDataType`, `rowGroup`, `aggFunc`, `pivot`, `hide`, `pinned`, `width`. Table keys: `chartView` (`chartType`, `xLabel`, `yLabel`, `dateLabels`: `quarter` or `year`), `columnState` and `filterModel` (the layout a new card opens with), `transpose`, `showAll`, `emptyValue`, `enableFormulas`.
 - **Click-through**: `renderFn: "cellOnClick"` with `renderFnParams: { actionType: "groupBy", groupBy: { paramName } }` writes the cell to a param of the widget, which must be declared in its `params`; give it `"show": false` to keep it off the card.
 - Prefer a `sparkline` column or `chartView` over a separate chart widget when the numbers belong to the rows.
-- **Server-side** (`aggrid-ssrm`): `POST`, with a hidden `gridState` body param; the backend answers `{ rowData, rowCount }` per request.
-- **SQL** (`aggrid-sql`): `POST`, with a `sql` (or `query`) body param; `data["aggrid-sql"].serverSide: true` with a `gridState` body param pages the result on the server.
+- **Server-side** (`aggrid-ssrm`): `POST`; each request's body is AG Grid's request (`startRow`, `endRow`, `sortModel`, `filterModel`, `rowGroupCols`, `groupKeys` and the rest), and the backend answers `{ rowData, rowCount }`. A request with no `startRow` asks for the columns.
+- **Infinite** (`aggrid-infinite`): hidden block params (`offset` and `limit`, `startRow` and `endRow`, `sort`, `order`, `filterModel`) for a `GET` endpoint, or none for a `POST` endpoint that takes `{ startRow, endRow, sortModel, filterModel }` as the body.
+- **SQL** (`aggrid-sql`): `POST`, with a `sql` (or `query`) body param; `data["aggrid-sql"].serverSide: true` pages the result on the server, with AG Grid's request in the body next to the query.
 - **Streaming**: `data.streamEndpoint` is the WebSocket; `wsRowIdColumn` or `wsRowIdColumns` identify rows. Messages are `{ op: "snapshot" | "upsert" | "remove" }` or plain rows.
 - **File** (`aggrid-file`): the endpoint answers with the file itself (CSV, TSV, JSON, .xlsx or .parquet, named by `Content-Disposition`), or JSON that carries one.
-- **A backend that takes the grid's request as the whole body** (server-side): declare `gridState` with `"bodyRoot": true` and `"in": "body"`.
 
 ## Rules
 

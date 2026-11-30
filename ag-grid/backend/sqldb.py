@@ -167,4 +167,4 @@ def page(sql: str, state: dict) -> dict:
     finally:
         DATABASE.set_authorizer(None)
         DATABASE.set_progress_handler(None, 0)
-    return {"schema": schema(), "seq": state.get("seq"), "rowData": rows, "rowCount": total}
+    return {"schema": schema(), "rowData": rows, "rowCount": total}

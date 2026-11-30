@@ -42,18 +42,17 @@ One example of each widget type ([grids.py](grids.py)), in the category *AgGrid 
 
 | Widget | Type | Route | Shows |
 |---|---|---|---|
-| Positions, recalculated by the backend | `aggrid-table` | `POST /ag-grid/positions` | `gridEvents: ["cellValueChanged"]`: an edited quantity or price goes to the backend in `gridState`, which answers with the book recalculated ([positions.py](positions.py)). A calculated column, *Notional at -20%*, and target prices written as `=` expressions. |
-| Trades, server-side | `aggrid-ssrm` | `POST /ag-grid/trades/ssrm` | 20,000 generated trades, paged, sorted, filtered (column filters or the Advanced Filter), grouped, aggregated and pivoted by the backend ([trades.py](trades.py)). The WebSocket `/ag-grid/trades/updates` sends server-side transactions that move prices. |
-| Trades, infinite (grid state) | `aggrid-infinite` | `POST /ag-grid/trades/infinite/state` | Each block is the `gridState` body param, answered with `rowData` and `rowCount`. |
+| Positions, recalculated by the backend | `aggrid-table` | `POST /ag-grid/positions` | `gridEvents: ["cellValueChanged"]`: an edited quantity or price goes to the backend as the JSON body, with `core:data:query`, which answers with the book recalculated ([positions.py](positions.py)). A calculated column, *Notional at -20%*, and target prices written as `=` expressions. |
+| Trades, server-side | `aggrid-ssrm` | `POST /ag-grid/trades/ssrm` | AG Grid's request as the whole body, as a backend written for it expects: 20,000 generated trades, paged, sorted, filtered (column filters or the Advanced Filter), grouped, aggregated and pivoted by the backend ([trades.py](trades.py)). The WebSocket `/ag-grid/trades/updates` sends server-side transactions that move prices. |
+| Trades, infinite (request in the body) | `aggrid-infinite` | `POST /ag-grid/trades/infinite/state` | No block params: each block's `startRow`, `endRow`, `sortModel` and `filterModel` are the JSON body, answered with `rowData` and `rowCount`. |
 | Trades, infinite (offset and limit) | `aggrid-infinite` | `GET /ag-grid/trades/infinite/rest` | Hidden `offset`, `limit`, `sort`, `order` and `filterModel` (the grid's filters as JSON) query params, answered with `items` and `total`. |
 | Trades, infinite (skip and top) | `aggrid-infinite` | `GET /ag-grid/trades/infinite/list` | Hidden `skip` and `top` params, mapped with `requestParams`, answered with a plain list and no total: a short block ends the table. It takes no filter or sort, so the grid offers neither. |
 | Live instruments | `aggrid-streaming` | `GET /ag-grid/instruments` | The first rows; the WebSocket `/ag-grid/instruments/stream` sends a snapshot, then price updates, new instruments and removals by row id ([instruments.py](instruments.py)). |
 | Trade tape | `aggrid-streaming` | `GET /ag-grid/tape` | The WebSocket `/ag-grid/tape/stream` sends plain rows with no `op` and no id, one or a list at a time; the grid adds them on top (`streamNewestFirst`) and keeps the newest 200 (`maxStreamRows`). |
 | Positions workbook | `aggrid-file` | `GET /ag-grid/files/positions.xlsx` | An `.xlsx` workbook written with the standard library's `zipfile` ([files.py](files.py)) and sent as the file itself: a title row above the header, dates, and a second sheet, *By desk*. `/ag-grid/files/positions` sends it as base64 in JSON. |
 | Trades CSV | `aggrid-file` | `GET /ag-grid/files/trades.csv` | A CSV sent as the file itself; `/ag-grid/files/trades-csv` sends it as `{ "csv": ... }`. |
-| Trades, server-side (request in the body) | `aggrid-ssrm` | `POST /ag-grid/trades/ssrm-body` | The `gridState` param has `"bodyRoot": true`, so the grid's request arrives as the whole body, as a backend written for AG Grid's request expects. |
 | Trades SQL | `aggrid-sql` | `POST /ag-grid/sql` | SQLite over the trades and desks ([sqldb.py](sqldb.py)), opened read-only, with an authorizer that allows one read, and a time limit. |
-| Trades SQL, paged on the server | `aggrid-sql` | `POST /ag-grid/sql-pages` | `serverSide: true`: the query and the `gridState` body param; the backend pages, sorts and filters the query as a subquery, with column names checked against the query's own and values bound as parameters. |
+| Trades SQL, paged on the server | `aggrid-sql` | `POST /ag-grid/sql-pages` | `serverSide: true`: AG Grid's request in the body, next to the `sql` body param; the backend pages, sorts and filters the query as a subquery, with column names checked against the query's own and values bound as parameters. |
 
 ## Run it
 

@@ -103,3 +103,17 @@ test("a file answer from the host, raw or a JSON file that carries a file, shows
     await settle(50);
   }
 });
+
+test("the AI agent gets every row of the file through copilotRows, not a sample", async () => {
+  const csv = `desk,qty\n${Array.from({ length: 5000 }, (_, i) => `D${i},${i}`).join("\n")}\n`;
+  const { abort, exposed } = await render({ data: { file: { name: "big.csv", mime: "text/csv", base64: btoa(csv) } } });
+  try {
+    const all = exposed.copilotRows();
+    assert.equal(all.length, 5000);
+    assert.deepEqual(all[4999], { desk: "D4999", qty: 4999 });
+  } finally {
+    abort.abort();
+    await settle(50);
+  }
+  assert.deepEqual(exposed.copilotRows(), [], "no rows once the card is gone");
+});

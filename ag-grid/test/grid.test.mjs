@@ -8,22 +8,18 @@ import {
   baseThemeName,
   baseThemeOf,
   compactColumnDefs,
-  createStateChannel,
   DEFAULT_BASE_THEME,
   DEFAULT_COL_DEF,
   EXPRESSION_ERROR,
   gridOptionsFor,
   hasIds,
   idFieldOf,
-  MAX_STATE_TEXT,
   numericStats,
   rowIdGetter,
   rowIdOf,
   rowsOf,
   sampleRows,
   siteColors,
-  stateText,
-  STATE_PARAM,
   withExpressions,
 } from "../src/grid.js";
 
@@ -52,12 +48,13 @@ test("the base theme is the card's, then the backend's, then the organization's,
   assert.equal(baseThemeOf(makeModel({ adminSettings: { theme: "alpine" } })), "alpine");
 });
 
-test("the Advanced Filter card setting reaches the client-side and server-side grids, never the infinite one", () => {
-  const model = makeModel({ config: { advancedFilter: true } });
-  const table = gridOptionsFor({ model, columnDefs: [] });
+test("AG Grid's own Advanced Filter, set in the backend's gridOptions, works on the client-side and server-side grids, never the infinite one", () => {
+  const model = makeModel({});
+  const gridOptions = { enableAdvancedFilter: true };
+  const table = gridOptionsFor({ model, gridOptions, columnDefs: [] });
   assert.equal(table.enableAdvancedFilter, true);
   assert.deepEqual(table.sideBar.toolPanels, ["columns"]);
-  const ssrm = gridOptionsFor({ model, serverSide: true, rowModelType: "serverSide", columnDefs: [] });
+  const ssrm = gridOptionsFor({ model, gridOptions, serverSide: true, rowModelType: "serverSide", columnDefs: [] });
   assert.equal(ssrm.enableAdvancedFilter, true);
   const infinite = gridOptionsFor({ model, rowModelType: "infinite", gridOptions: { enableAdvancedFilter: true }, columnDefs: [] });
   assert.equal(infinite.enableAdvancedFilter, undefined);
@@ -127,39 +124,6 @@ test("numeric columns are formatted, and stats skip what is not a number", () =>
   assert.equal(out[1].type, undefined);
   assert.equal(out[2].children[0].type, "numericColumn");
   assert.deepEqual(numericStats([{ s: 10 }, { s: null }, { s: NaN }, { s: 30 }], ["s"]).s, { count: 2, min: 10, max: 30, sum: 40, avg: 20 });
-});
-
-test("the grid state fits the body param, dropping the selection first", () => {
-  const short = JSON.parse(stateText(3, { event: { type: "x" }, selectedRowIds: ["a"] }));
-  assert.deepEqual(short, { seq: 3, event: { type: "x" }, selectedRowIds: ["a"] });
-  const many = Array.from({ length: 2000 }, (_, i) => `row-${i}`);
-  const trimmed = JSON.parse(stateText(4, { event: { type: "selectionChanged" }, selectedRowIds: many }));
-  assert.deepEqual(trimmed.selectedRowIds, []);
-  assert.equal(trimmed.selectedRowCount, 2000);
-});
-
-test("the state channel writes only a declared param, and refuses what is too long", () => {
-  const undeclared = createStateChannel(makeModel({}));
-  assert.equal(undeclared.declared, false);
-  const model = makeModel({ params: { [STATE_PARAM]: "", other: "x" } });
-  const channel = createStateChannel(model, 0);
-  assert.equal(channel.declared, true);
-  const sent = channel.send({ event: { type: "filterChanged" } });
-  assert.equal(sent.seq, 1);
-  assert.equal(model.values.params.other, "x");
-  assert.deepEqual(JSON.parse(model.values.params[STATE_PARAM]), { seq: 1, event: { type: "filterChanged" } });
-  assert.equal(channel.current(), sent.text);
-  const long = channel.send({ event: { type: "x" }, filterModel: { a: "y".repeat(MAX_STATE_TEXT) } });
-  assert.match(long.error, /longer than 4,096/);
-  assert.equal(channel.current(), sent.text);
-});
-
-test("a new frame's first state never repeats the state a widget stored in an earlier session", () => {
-  const model = makeModel({ params: { [STATE_PARAM]: "" } });
-  const earlier = createStateChannel(model, 0).send({ event: { type: "getRows" }, startRow: 0, endRow: 100 });
-  const now = createStateChannel(model).send({ event: { type: "getRows" }, startRow: 0, endRow: 100 });
-  assert.notEqual(now.text, earlier.text);
-  assert.ok(now.seq > earlier.seq);
 });
 
 test("the Copilot's row sample stays under its size", () => {

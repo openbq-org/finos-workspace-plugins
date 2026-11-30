@@ -1,6 +1,5 @@
 import { createTracker, keyOf, setLicense } from "./grid.js";
 import { mountTable, normalizeData, tableExports } from "./table.js";
-import { TIPS } from "./tips.js";
 
 export const FLUSH_MS = 150;
 
@@ -104,7 +103,7 @@ export default {
 
     const saved = model.get("state") || {};
     tracker = createTracker(model, { chartView: saved.chartView ?? null, agentPrompt: null, grid: saved.grid ?? null, formulas: saved.formulas ?? [], columnSetup: saved.columnSetup ?? {}, transposed: typeof saved.transposed === "boolean" ? saved.transposed : null });
-    handle = mountTable({ model, el: gridEl, signal, experimental, tracker, saved, tips: TIPS.streaming });
+    handle = mountTable({ model, el: gridEl, signal, experimental, tracker, saved });
 
     const byId = new Map();
     const idField = () => handle.idField();

@@ -2,29 +2,31 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { liveApi, makeModel, mount, settle } from "./dom.mjs";
-import { createStateChannel, STATE_PARAM } from "../src/grid.js";
-import plugin, { blockOf, capabilitiesOf, optionsFor, requestPatch } from "../src/infinite.js";
+import plugin, { blockOf, capabilitiesOf, optionsFor, queriesOf, requestPatch } from "../src/infinite.js";
 
 const request = { startRow: 100, endRow: 150, sortModel: [{ colId: "price", sort: "desc" }], filterModel: { desk: { filterType: "text", type: "equals", filter: "FX" } } };
 const trades = Array.from({ length: 120 }, (_, i) => ({ id: `T${i}`, desk: i % 2 ? "FX" : "Rates", price: i }));
 
 test("a block request fills whichever block params the widget declares, under its own names", () => {
-  const channel = createStateChannel(makeModel({}), 0);
   const declared = (...names) => new Set(names);
-  assert.deepEqual(requestPatch(request, { declared: declared("offset", "limit", "sort", "order"), channel }).patch, { offset: 100, limit: 50, sort: "price", order: "desc" });
-  assert.deepEqual(requestPatch(request, { declared: declared("startRow", "endRow"), channel }).patch, { startRow: 100, endRow: 150 });
-  assert.deepEqual(requestPatch(request, { declared: declared("skip", "top"), definition: { requestParams: { offset: "skip", limit: "top" } }, channel }).patch, { skip: 100, top: 50 });
-  assert.deepEqual(JSON.parse(requestPatch(request, { declared: declared("filterModel"), channel }).patch.filterModel), request.filterModel);
-  const state = requestPatch(request, { declared: declared(STATE_PARAM), channel });
-  assert.equal(state.seq, 1);
-  assert.deepEqual(JSON.parse(state.patch[STATE_PARAM]), { seq: 1, event: { type: "getRows" }, ...request });
-  assert.deepEqual(requestPatch(request, { declared: declared("unrelated", "page", "pageSize"), channel }).patch, {});
+  assert.deepEqual(requestPatch(request, { declared: declared("offset", "limit", "sort", "order") }), { offset: 100, limit: 50, sort: "price", order: "desc" });
+  assert.deepEqual(requestPatch(request, { declared: declared("startRow", "endRow") }), { startRow: 100, endRow: 150 });
+  assert.deepEqual(requestPatch(request, { declared: declared("skip", "top"), definition: { requestParams: { offset: "skip", limit: "top" } } }), { skip: 100, top: 50 });
+  assert.deepEqual(JSON.parse(requestPatch(request, { declared: declared("filterModel") }).filterModel), request.filterModel);
+  assert.deepEqual(requestPatch(request, { declared: declared("unrelated", "page", "pageSize") }), {});
+});
+
+test("a widget that declares no block param queries its endpoint with the request in the body", () => {
+  assert.equal(queriesOf(new Set()), true);
+  assert.equal(queriesOf(new Set(["region"])), true);
+  assert.equal(queriesOf(new Set(["offset", "limit"])), false);
+  assert.equal(queriesOf(new Set(["skip"]), { requestParams: { offset: "skip" } }), false);
 });
 
 test("answers in the common shapes become a block and its last row", () => {
   const rows = [{ a: 1 }, { a: 2 }];
   const at = { startRow: 0, endRow: 2 };
-  assert.deepEqual(blockOf({ rowData: rows, rowCount: 10 }, at), { rows, lastRow: 10, seq: undefined });
+  assert.deepEqual(blockOf({ rowData: rows, rowCount: 10 }, at), { rows, lastRow: 10 });
   assert.equal(blockOf({ rowData: rows, lastRow: 7 }, at).lastRow, 7);
   assert.equal(blockOf({ items: rows, total: 9 }, at).lastRow, 9);
   assert.equal(blockOf({ results: rows, count: 4, next: "?after=T000049" }, at).lastRow, 4);
@@ -35,7 +37,7 @@ test("answers in the common shapes become a block and its last row", () => {
   assert.equal(blockOf([{ a: 1 }], { startRow: 50, endRow: 52 }).lastRow, 51);
   assert.deepEqual(blockOf({ columns: ["a"], index: [0, 1], data: [[1], [2]] }, at).rows, rows);
   assert.deepEqual(blockOf({ a: [1, 2] }, at).rows, rows);
-  assert.deepEqual(blockOf({ payload: { list: rows, meta: { n: 5 } } }, at, { rowsKey: "payload.list", totalKey: "payload.meta.n" }), { rows, lastRow: 5, seq: undefined });
+  assert.deepEqual(blockOf({ payload: { list: rows, meta: { n: 5 } } }, at, { rowsKey: "payload.list", totalKey: "payload.meta.n" }), { rows, lastRow: 5 });
   assert.equal(blockOf({ error: "nope" }, at).error, "nope");
   assert.match(blockOf({ nothing: true }, at).error, /no rows/);
   assert.equal(blockOf({ rowData: [{ a: 1 }, { a: 2 }, { a: 3 }] }, at).rows.length, 2);
@@ -53,7 +55,7 @@ test("the infinite grid keeps grouping and pivot off and asks for one block at a
 
 test("an infinite grid offers filters and sorting only when its endpoint is told them", () => {
   const can = (names, definition) => capabilitiesOf(new Set(names), definition);
-  assert.deepEqual(can([STATE_PARAM]), { filters: true, sorting: true });
+  assert.deepEqual(can([]), { filters: true, sorting: true });
   assert.deepEqual(can(["offset", "limit", "sort", "order", "filterModel"]), { filters: true, sorting: true });
   assert.deepEqual(can(["offset", "limit", "sort", "order"]), { filters: false, sorting: true });
   assert.deepEqual(can(["skip", "top"], { requestParams: { offset: "skip", limit: "top" } }), { filters: false, sorting: false });
@@ -117,14 +119,52 @@ test("an offset and limit backend fills the grid, its first block from the answe
   }
 });
 
-test("a widget with no block param says so", async () => {
+test("a POST widget with no block param gets each block with core:data:query", async () => {
+  const requests = [];
+  const experimental = {
+    async invoke(name, message) {
+      if (name !== "core:data:query") return [{}, []];
+      requests.push(message.body);
+      const { startRow, endRow, sortModel } = message.body;
+      const sorted = sortModel?.[0] ? [...trades].sort((a, b) => (sortModel[0].sort === "desc" ? b.price - a.price : a.price - b.price)) : trades;
+      return [{ rowData: sorted.slice(startRow, endRow), rowCount: trades.length }, []];
+    },
+  };
+  const model = makeModel({ data: { rowData: trades.slice(0, 50), rowCount: trades.length }, params: {}, definition: { blockSize: 50 } });
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental });
+  try {
+    await settle(300);
+    const api = await liveApi(el);
+    assert.deepEqual(requests[0], { startRow: 0, endRow: 50, sortModel: [], filterModel: {} });
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T0");
+    api.applyColumnState({ state: [{ colId: "price", sort: "desc" }] });
+    await settle(400);
+    assert.deepEqual(requests.at(-1).sortModel, [{ colId: "price", sort: "desc" }]);
+    assert.equal(api.getDisplayedRowAtIndex(0).data.price, 119);
+    assert.deepEqual(model.writes.filter(([key]) => key === "params"), []);
+  } finally {
+    abort.abort();
+    await settle(50);
+  }
+});
+
+test("a widget with no block param whose endpoint takes no body says why", async () => {
+  const experimental = {
+    async invoke(name) {
+      if (name !== "core:data:query") return [{}, []];
+      throw Object.assign(new Error("the widget's endpoint takes no body, because its method is not POST"), { name: "unavailable" });
+    },
+  };
   const model = makeModel({ data: trades.slice(0, 10), params: {} });
   const { el, abort } = mount();
   plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal });
+  await plugin.render({ model, el, signal: abort.signal, experimental });
   await settle(200);
-  assert.match(el.querySelector(".ag-strip").textContent, /declares no block param/);
+  assert.match(el.querySelector(".ag-strip").textContent, /method is not POST/);
   abort.abort();
+  await settle(50);
 });
 
 test("the infinite grid exports its loaded rows as Excel, has the AI items, ids from several columns, and charts a selection", async () => {

@@ -101,13 +101,108 @@ async function render(values) {
   return { model, el, abort, exposed };
 }
 
-test("the Chart button is off when no column can be charted", async () => {
-  const { el, abort } = await render({ data: [{ name: "a", note: "x" }], definition: { enableCharts: true, chartView: { enabled: false } } });
+const chartToggle = (model, chart) => model.push("config", { ...(model.get("config") || {}), chart });
+
+test("the card's Chart toggle says so, and goes back off, when no column can be charted or charts are off", async () => {
+  const { model, el, abort } = await render({ data: [{ name: "a", note: "x" }], definition: { chartView: { enabled: false } }, capabilities: ["core:ui:button"] });
   try {
-    const button = el.querySelector(".ag-table-chart-toolbar-button:last-child");
-    assert.equal(button.textContent, "Chart");
-    assert.equal(button.disabled, true);
-    assert.match(button.title, /No series data/);
+    assert.equal(el.querySelector(".ag-artifact-controls"), null, "the card draws no buttons of its own");
+    notifications.length = 0;
+    chartToggle(model, true);
+    await settle(50);
+    assert.ok(notifications.some(([name, msg]) => name === "core:ui:notify" && /No series data/.test(msg.text)));
+    assert.equal(model.get("config").chart, false);
+  } finally {
+    abort.abort();
+    await settle(100);
+  }
+  const off = await render({ data: [{ name: "a", n: 1 }], definition: { enableCharts: false } });
+  try {
+    notifications.length = 0;
+    chartToggle(off.model, true);
+    await settle(50);
+    assert.ok(notifications.some(([name, msg]) => name === "core:ui:notify" && /Charts are off/.test(msg.text)));
+    assert.equal(off.model.get("config").chart, false);
+  } finally {
+    off.abort.abort();
+    await settle(100);
+  }
+});
+
+test("the card's Chart toggle switches between the chart and the table, each keeping its state", async () => {
+  const data = [{ name: "a", tvl: 1 }, { name: "b", tvl: 2 }];
+  const { model, el, abort } = await render({ data, definition: { columnsDefs: [{ field: "name", chartDataType: "category" }, { field: "tvl", chartDataType: "series" }] } });
+  try {
+    const api = await liveApi(el);
+    const chart = el.querySelector(".ag-table-chart-chart");
+    assert.equal(chart.style.visibility, "hidden");
+    api.applyColumnState({ state: [{ colId: "tvl", sort: "desc" }] });
+    chartToggle(model, true);
+    await settle(300);
+    assert.equal(chart.style.visibility, "visible");
+    const chartType = api.getChartModels()[0]?.chartType;
+    assert.ok(chartType);
+    chartToggle(model, false);
+    await settle(100);
+    assert.equal(chart.style.visibility, "hidden");
+    assert.deepEqual(api.getColumnState().filter((c) => c.sort).map((c) => [c.colId, c.sort]), [["tvl", "desc"]], "the table keeps its sort");
+    chartToggle(model, true);
+    await settle(300);
+    assert.equal(api.getChartModels()[0]?.chartType, chartType, "the chart comes back as it was");
+  } finally {
+    abort.abort();
+    await settle(100);
+  }
+});
+
+test("a chat artifact switches views and clears the grid without writing host config", async () => {
+  const model = makeModel({
+    capabilities: ["core:default", "core:data:read", "core:state:write", "core:ui:notify"],
+    definition: {},
+    data: {
+      rowData: [{ name: "a", tvl: 1 }, { name: "b", tvl: 2 }],
+      columnDefs: [{ field: "name", chartDataType: "category" }, { field: "tvl", chartDataType: "series" }],
+      chartView: { enabled: true, chartType: "groupedColumn" },
+    },
+  });
+  const configured = [];
+  const set = model.set.bind(model);
+  model.set = (key, value) => {
+    if (key === "config") {
+      configured.push(value);
+      throw new Error("Artifact configuration is read-only");
+    }
+    set(key, value);
+  };
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  try {
+    await plugin.render({ model, el, signal: abort.signal, experimental });
+    const api = await liveApi(el);
+    const controls = el.querySelector(".ag-artifact-controls");
+    const toggle = controls.querySelector("button[aria-pressed]");
+    const chart = el.querySelector(".ag-table-chart-chart");
+    await settle(150);
+    assert.equal(chart.style.visibility, "visible");
+    assert.equal(toggle.getAttribute("aria-pressed"), "true");
+    assert.ok(api.getChartModels()[0]);
+    toggle.click();
+    assert.equal(chart.style.visibility, "hidden");
+    assert.equal(toggle.getAttribute("aria-pressed"), "false");
+
+    api.applyColumnState({ state: [{ colId: "tvl", sort: "desc" }] });
+    api.setFilterModel({ name: { filterType: "set", values: ["a"] } });
+    await settle(50);
+    assert.equal(api.getDisplayedRowCount(), 1);
+    [...controls.querySelectorAll("button")].find((button) => button.textContent === "Clear filters and sort").click();
+    await settle(50);
+    assert.equal(api.getDisplayedRowCount(), 2);
+    assert.ok(api.getColumnState().every((column) => !column.sort));
+
+    toggle.click();
+    assert.equal(chart.style.visibility, "visible");
+    assert.equal(toggle.getAttribute("aria-pressed"), "true");
+    assert.deepEqual(configured, []);
   } finally {
     abort.abort();
     await settle(100);
@@ -146,7 +241,7 @@ test("the chart view adds its chart as a dashboard widget, and draws a pivot cha
     const api = await liveApi(pivot.el);
     api.setGridOption("pivotMode", true);
     await settle(100);
-    pivot.el.querySelector(".ag-table-chart-toolbar-button:last-child").click();
+    chartToggle(pivot.model, true);
     await settle(300);
     assert.equal(api.getChartModels()[0]?.modelType, "pivot");
   } finally {
@@ -191,7 +286,7 @@ test("a pivot chart is added as a widget of the pivot table flattened, and chart
     const api = await liveApi(el);
     api.setGridOption("pivotMode", true);
     await settle(150);
-    el.querySelector(".ag-table-chart-toolbar-button:last-child").click();
+    chartToggle(model, true);
     await settle(300);
     const [chart] = api.getChartModels();
     assert.equal(chart.modelType, "pivot");
@@ -207,37 +302,5 @@ test("a pivot chart is added as a widget of the pivot table flattened, and chart
   } finally {
     abort.abort();
     await settle(100);
-  }
-});
-
-test("Forecast draws the chart's series with the next periods and a band, and says when there is too little data", async () => {
-  const data = ["2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30", "2024-05-31", "2024-06-30"].map((month, i) => ({ month, sales: 100 + i * 10 + (i % 2) * 3 }));
-  const definition = { chartView: { enabled: true, chartType: "line" }, columnsDefs: [{ field: "month", chartDataType: "category" }, { field: "sales", chartDataType: "series" }] };
-  const { model, el, abort } = await render({ data, definition, config: { forecastPeriods: 3 } });
-  try {
-    await settle(200);
-    model.emit("msg:custom", { kind: "workspace-event", name: "action", id: "forecast" });
-    await settle(200);
-    const panel = el.querySelector(".ag-grid-forecast");
-    assert.ok(panel, "the forecast panel opens");
-    assert.match(panel.querySelector(".ag-grid-forecast-title").textContent, /Forecast of Sales: the next 3 periods/);
-    assert.ok(panel.querySelector(".ag-grid-forecast-chart").children.length > 0, "AG Charts drew the forecast");
-    const { tableExports } = await import("../src/table.js");
-    assert.ok(tableExports);
-    panel.querySelector(".ag-grid-forecast-close").click();
-    assert.equal(el.querySelector(".ag-grid-forecast"), null);
-  } finally {
-    abort.abort();
-    await settle(50);
-  }
-  const short = await render({ data: data.slice(0, 2), definition });
-  try {
-    notifications.length = 0;
-    short.model.emit("msg:custom", { kind: "workspace-event", name: "action", id: "forecast" });
-    await settle(50);
-    assert.ok(notifications.some(([name, msg]) => name === "core:ui:notify" && /at least 4 rows/.test(msg.text)));
-  } finally {
-    short.abort.abort();
-    await settle(50);
   }
 });

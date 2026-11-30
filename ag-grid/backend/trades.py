@@ -1,4 +1,3 @@
-import json
 import random
 from datetime import date, timedelta
 
@@ -66,19 +65,6 @@ def column_defs() -> list[dict]:
 
 class RequestError(ValueError):
     pass
-
-
-def state_of(body: dict) -> dict:
-    text = body.get("gridState") if isinstance(body, dict) else None
-    if not text:
-        return {}
-    try:
-        state = json.loads(text)
-    except ValueError as error:
-        raise RequestError("gridState is not JSON.") from error
-    if not isinstance(state, dict):
-        raise RequestError("gridState is not an object.")
-    return state
 
 
 def _text_passes(value: object, op: str, wanted: object) -> bool:
@@ -230,9 +216,7 @@ def block(start: object, end: object, sort_model: object = None, filter_model: o
 
 def ssrm(state: dict) -> dict:
     answer: dict = {"columnDefs": column_defs()}
-    if "seq" in state:
-        answer["seq"] = state["seq"]
-    if state.get("event", {}).get("type") != "getRows":
+    if "startRow" not in state:
         return answer
     known = {c["field"] for c in column_defs()}
     start, end = state.get("startRow", 0), state.get("endRow", 0)

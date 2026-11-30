@@ -1,5 +1,4 @@
 import { mountFilterBar } from "./filterBar.js";
-import { mountTips, TIPS } from "./tips.js";
 import {
   applyTheme,
   attachCardActions,
@@ -11,7 +10,6 @@ import {
   createGrid,
   sampleRows,
   visibleRowsOf,
-  createStateChannel,
   createTracker,
   exportsAllowed,
   displaySettingsOf,
@@ -24,16 +22,14 @@ import {
   modeOf,
   LOADED_EXPORTS,
   loadedExport,
-  MAX_STATE_TEXT,
   setLicense,
   sortModelOf,
-  STATE_PARAM,
   withExpressions,
 } from "./grid.js";
 import { createChartView } from "./ag-table-chart/chartView.js";
 import { headerFromField } from "./ag-table-chart/format.js";
 import { chartSettingsOf } from "./table.js";
-import { ANSWER_TIMEOUT_MS, createParamRequests, REFUSAL_GRACE_MS } from "./requests.js";
+import { queryEndpoint } from "./requests.js";
 
 export const DEFAULT_PAGE_SIZE = 100;
 export const PIVOT_SEPARATOR = "|";
@@ -94,7 +90,6 @@ export function answerOf(data) {
   if (typeof data.error === "string") return { error: data.error };
   if (!Array.isArray(data.rowData)) return { error: "The endpoint's answer has no rowData." };
   return {
-    seq: data.seq,
     success: {
       rowData: data.rowData,
       ...(typeof data.rowCount === "number" ? { rowCount: data.rowCount } : {}),
@@ -103,8 +98,7 @@ export function answerOf(data) {
   };
 }
 
-export function createDatasource({ model, channel, say, signal, timeoutMs = ANSWER_TIMEOUT_MS, graceMs = REFUSAL_GRACE_MS, first = null }) {
-  const requests = createParamRequests({ model, signal, timeoutMs, graceMs });
+export function createDatasource({ query, say, first = null }) {
   const fail = (params, error) => {
     say(error);
     params.fail();
@@ -121,33 +115,24 @@ export function createDatasource({ model, channel, say, signal, timeoutMs = ANSW
           return;
         }
       }
-      if (!channel.declared) return fail(params, `The widget declares no ${STATE_PARAM} body parameter in widgets.json.`);
-      const next = channel.next({ event: { type: "getRows" }, ...params.request });
-      if (next.error) return fail(params, next.error);
-      requests
-        .request({
-          patch: { [STATE_PARAM]: next.text },
-          accept: (data) => {
-            const seq = answerOf(data).seq;
-            return seq === undefined || seq === next.seq;
-          },
-          refused: `The host refused the grid state: it may be longer than ${MAX_STATE_TEXT.toLocaleString("en")} characters.`,
-        })
-        .then((outcome) => {
-          const answer = outcome.error ? outcome : answerOf(outcome.data);
+      query(params.request).then(
+        (data) => {
+          const answer = answerOf(data);
           if (answer.error) return fail(params, answer.error);
           say("");
           params.success(answer.success);
-        });
+        },
+        (error) => fail(params, error instanceof Error ? error.message : String(error)),
+      );
     },
   };
 }
 
 /**
- * The Table / Chart toolbar of a server-side grid: the chart is the current page's rows, drawn
- * again when the page or its rows change, with the chart type the user picked.
+ * The chart of a server-side grid's current page, which the card's Chart toggle shows and hides:
+ * drawn again when the page or its rows change, with the chart type the user picked.
  */
-export function mountPageChart({ api, toolbar, gridEl, chartEl, chartView, saved, model, tracker }) {
+export function mountPageChart({ api, gridEl, chartEl, chartView, saved, model, tracker }) {
   const rowRange = () => {
     const count = api.getDisplayedRowCount();
     if (!count) return null;
@@ -169,27 +154,6 @@ export function mountPageChart({ api, toolbar, gridEl, chartEl, chartView, saved
       tracker.persist();
     },
   });
-  const buttons = {};
-  const press = () => {
-    buttons.table.setAttribute("aria-pressed", String(!view.isOpen));
-    buttons.chart.setAttribute("aria-pressed", String(view.isOpen));
-  };
-  for (const [key, label] of [["table", "Table"], ["chart", "Chart (this page)"]]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "ag-table-chart-toolbar-button";
-    button.textContent = label;
-    button.addEventListener("click", () => {
-      if (key === "chart") {
-        view.open();
-        view.rebuild();
-      } else view.close();
-      press();
-    });
-    buttons[key] = button;
-    toolbar.appendChild(button);
-  }
-  press();
   let timer;
   const follow = () => {
     clearTimeout(timer);
@@ -199,6 +163,12 @@ export function mountPageChart({ api, toolbar, gridEl, chartEl, chartView, saved
   api.addEventListener("modelUpdated", follow);
   return {
     get isOpen() { return view.isOpen; },
+    show(on) {
+      if (!on) return view.close();
+      if (view.isOpen) return;
+      view.open();
+      view.rebuild();
+    },
     setMode: (mode) => view.setMode(mode),
     destroy() {
       clearTimeout(timer);
@@ -244,7 +214,7 @@ export default {
     const strip = document.createElement("div");
     strip.className = "ag-strip";
     strip.setAttribute("aria-live", "polite");
-    const wantsChart = definition.enableCharts !== false && (definition.enableCharts === true || Boolean(definition.chartView));
+    const chartsOn = definition.enableCharts !== false;
     const body = document.createElement("div");
     body.className = "ag-fill";
     const gridEl = document.createElement("div");
@@ -253,20 +223,23 @@ export default {
     chartEl.className = "ag-table-chart-chart";
     Object.assign(chartEl.style, { position: "absolute", inset: "0", visibility: "hidden" });
     body.append(gridEl, chartEl);
-    const toolbar = wantsChart ? document.createElement("div") : null;
-    if (toolbar) toolbar.className = "ag-table-chart-toolbar";
-    root.append(strip, ...(toolbar ? [toolbar] : []), body);
+    root.append(strip, body);
     el.appendChild(root);
     const say = (text) => { strip.textContent = text; };
     let chartView = null;
+    const chartSetting = () => (model.get("config") || {}).chart;
+    const setChartSetting = (on) => {
+      try {
+        model.set("config", { ...(model.get("config") || {}), chart: on });
+        Promise.resolve(model.save_changes()).catch(() => {});
+      } catch {}
+    };
 
-    const channel = createStateChannel(model);
     const saved = model.get("state") || {};
     const tracker = createTracker(model, { grid: saved.grid ?? null, chartView: saved.chartView ?? null, agentPrompt: null });
     let detach = () => {};
     let detachActions = () => {};
     let filterBar = null;
-    let tipStrip = null;
     let gridOptions = {};
 
     const start = () => {
@@ -276,31 +249,21 @@ export default {
       gridOptions = data.gridOptions && typeof data.gridOptions === "object" ? data.gridOptions : {};
       const rowsOnly = !Array.isArray(data.columnDefs);
       const sample = rowsOnly ? data.rowData : [];
-      const datasource = createDatasource({ model, channel, say, signal, first: rowsOnly && !saved.grid ? data : null });
+      const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), say, first: rowsOnly && !saved.grid ? data : null });
       const context = { actions: clipboardActions({ experimental, tracker }) };
       api = createGrid(gridEl, optionsFor({ model, definition, columnDefs: compactColumnDefs(withExpressions(startColumns, sample, { cellExpressions: cellExpressionsOf(gridOptions, definition) }), sample), gridOptions, datasource, initialState: saved.grid, context }));
       const resize = () => api && !api.isDestroyed() && api.autoSizeAllColumns();
       for (const name of ["columnRowGroupChanged", "columnValueChanged", "columnPivotChanged", "columnPivotModeChanged"]) api.addEventListener(name, () => setTimeout(resize, 0));
       detach = tracker.attach(api);
       detachActions = attachCardActions(api, model);
-      filterBar = mountFilterBar(api, root, { before: toolbar ?? body, enabled: () => (model.get("config") || {}).filterBar !== false });
-      if (toolbar) chartView = mountPageChart({ api, toolbar, gridEl, chartEl, chartView: definition.chartView ?? {}, saved: saved.chartView, model, tracker });
+      filterBar = mountFilterBar(api, root, { before: body, enabled: () => (model.get("config") || {}).filterBar !== false });
+      const chartFirst = chartSetting() ?? definition.chartView?.enabled === true;
+      if (chartsOn) chartView = mountPageChart({ api, gridEl, chartEl, chartView: definition.chartView ?? {}, saved: { ...(saved.chartView ?? {}), open: chartFirst }, model, tracker });
+      if (chartView && chartFirst && chartSetting() === undefined) setChartSetting(true);
       tracker.gridRestored();
-      if (saved.tipsDone === true) tracker.state.tipsDone = true;
-      tipStrip = mountTips(root, {
-        tips: TIPS.ssrm,
-        model,
-        done: saved.tipsDone === true,
-        before: root.children[1] ?? null,
-        onDone: () => {
-          tracker.state.tipsDone = true;
-          tracker.persist();
-        },
-      });
-      if (channel.declared) say("");
+      say("");
     };
-    if (!channel.declared) say(`The widget declares no ${STATE_PARAM} body parameter in widgets.json.`);
-    else say("Loading the columns…");
+    say("Loading the columns…");
     start();
     model.on("change:data", start);
 
@@ -308,6 +271,14 @@ export default {
       const mode = applyTheme(api, model, gridOptions);
       filterBar?.refresh();
       if (mode) chartView?.setMode(mode);
+    };
+    const onChartSetting = () => {
+      if (!api) return;
+      const on = chartSetting() === true;
+      if (chartView) return chartView.show(on);
+      if (!on) return;
+      experimental?.invoke?.("core:ui:notify", { level: "info", text: "Charts are off for this widget." }).catch(() => {});
+      setChartSetting(false);
     };
     const onEvent = (event) => {
       if (event?.kind !== "workspace-event" || !api) return;
@@ -331,16 +302,17 @@ export default {
     model.on("change:theme", onTheme);
     model.on("change:config", onTheme);
     model.on("msg:custom", onEvent);
+    model.on("change:config", onChartSetting);
 
     signal.addEventListener("abort", () => {
       model.off("change:data", start);
       model.off("change:theme", onTheme);
       model.off("change:config", onTheme);
       model.off("msg:custom", onEvent);
+      model.off("change:config", onChartSetting);
       detach();
       detachActions();
       filterBar?.destroy();
-      tipStrip?.destroy();
       chartView?.destroy();
       api?.destroy();
       api = null;
