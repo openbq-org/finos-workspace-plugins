@@ -203,6 +203,28 @@ function lintFragment(schema) {
   return problems;
 }
 
+function deepestCheck(schema) {
+  const defs = schema.$defs ?? {};
+  const visit = (node, depth) => {
+    if (!node || typeof node !== "object") return depth;
+    if (typeof node.$ref === "string") return visit(defs[node.$ref.replace(/^#\/\$defs\//, "")], depth + 1);
+    const children = [
+      ...["oneOf", "anyOf"].flatMap((key) => node[key] ?? []),
+      ...(node.items && typeof node.items === "object" ? [node.items] : []),
+      ...Object.values(node.properties ?? {}),
+      ...(node.additionalProperties && typeof node.additionalProperties === "object" ? [node.additionalProperties] : []),
+    ];
+    return children.reduce((deepest, child) => Math.max(deepest, visit(child, depth + 1)), depth);
+  };
+  return visit(schema, 0);
+}
+
+test("Workspace's card validator reaches every value of every definition within its 16 levels", () => {
+  for (const widget of widgets) {
+    for (const handle of widget.handles) if (handle.definition) assert.ok(deepestCheck(handle.definition) <= 16, `${widget.id}: ${deepestCheck(handle.definition)} levels`);
+  }
+});
+
 test("every definition and artifact schema passes Workspace's fragment rules", () => {
   for (const widget of widgets) {
     for (const handle of widget.handles) if (handle.definition) assert.deepEqual(lintFragment(handle.definition), [], `${widget.id} definition`);

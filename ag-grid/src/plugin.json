@@ -1920,7 +1920,13 @@
                   "type": "array",
                   "maxItems": 200000,
                   "items": {
-                    "$ref": "#/$defs/geoPosition"
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "A position: longitude, latitude and an optional height."
                   },
                   "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
                 },
@@ -1928,7 +1934,18 @@
                   "type": "array",
                   "maxItems": 20000,
                   "items": {
-                    "$ref": "#/$defs/geoLine"
+                    "type": "array",
+                    "maxItems": 200000,
+                    "items": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "A position: longitude, latitude and an optional height."
+                    },
+                    "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
                   },
                   "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
                 },
@@ -1936,7 +1953,23 @@
                   "type": "array",
                   "maxItems": 20000,
                   "items": {
-                    "$ref": "#/$defs/geoLines"
+                    "type": "array",
+                    "maxItems": 20000,
+                    "items": {
+                      "type": "array",
+                      "maxItems": 200000,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number"
+                        },
+                        "description": "A position: longitude, latitude and an optional height."
+                      },
+                      "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
+                    },
+                    "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
                   },
                   "description": "A list of polygons: a multi-polygon."
                 },
@@ -2803,7 +2836,13 @@
                   "type": "array",
                   "maxItems": 200000,
                   "items": {
-                    "$ref": "#/$defs/geoPosition"
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "A position: longitude, latitude and an optional height."
                   },
                   "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
                 },
@@ -2811,7 +2850,18 @@
                   "type": "array",
                   "maxItems": 20000,
                   "items": {
-                    "$ref": "#/$defs/geoLine"
+                    "type": "array",
+                    "maxItems": 200000,
+                    "items": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "A position: longitude, latitude and an optional height."
+                    },
+                    "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
                   },
                   "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
                 },
@@ -2819,7 +2869,23 @@
                   "type": "array",
                   "maxItems": 20000,
                   "items": {
-                    "$ref": "#/$defs/geoLines"
+                    "type": "array",
+                    "maxItems": 20000,
+                    "items": {
+                      "type": "array",
+                      "maxItems": 200000,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number"
+                        },
+                        "description": "A position: longitude, latitude and an optional height."
+                      },
+                      "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
+                    },
+                    "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
                   },
                   "description": "A list of polygons: a multi-polygon."
                 },
@@ -5934,7 +6000,13 @@
                   "type": "array",
                   "maxItems": 200000,
                   "items": {
-                    "$ref": "#/$defs/geoPosition"
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "A position: longitude, latitude and an optional height."
                   },
                   "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
                 },
@@ -5942,7 +6014,18 @@
                   "type": "array",
                   "maxItems": 20000,
                   "items": {
-                    "$ref": "#/$defs/geoLine"
+                    "type": "array",
+                    "maxItems": 200000,
+                    "items": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "A position: longitude, latitude and an optional height."
+                    },
+                    "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
                   },
                   "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
                 },
@@ -5950,7 +6033,23 @@
                   "type": "array",
                   "maxItems": 20000,
                   "items": {
-                    "$ref": "#/$defs/geoLines"
+                    "type": "array",
+                    "maxItems": 20000,
+                    "items": {
+                      "type": "array",
+                      "maxItems": 200000,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number"
+                        },
+                        "description": "A position: longitude, latitude and an optional height."
+                      },
+                      "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
+                    },
+                    "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
                   },
                   "description": "A list of polygons: a multi-polygon."
                 },
@@ -7980,7 +8079,13 @@
                   "type": "array",
                   "maxItems": 200000,
                   "items": {
-                    "$ref": "#/$defs/geoPosition"
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "A position: longitude, latitude and an optional height."
                   },
                   "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
                 },
@@ -7988,7 +8093,18 @@
                   "type": "array",
                   "maxItems": 20000,
                   "items": {
-                    "$ref": "#/$defs/geoLine"
+                    "type": "array",
+                    "maxItems": 200000,
+                    "items": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "A position: longitude, latitude and an optional height."
+                    },
+                    "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
                   },
                   "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
                 },
@@ -7996,7 +8112,23 @@
                   "type": "array",
                   "maxItems": 20000,
                   "items": {
-                    "$ref": "#/$defs/geoLines"
+                    "type": "array",
+                    "maxItems": 20000,
+                    "items": {
+                      "type": "array",
+                      "maxItems": 200000,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number"
+                        },
+                        "description": "A position: longitude, latitude and an optional height."
+                      },
+                      "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
+                    },
+                    "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
                   },
                   "description": "A list of polygons: a multi-polygon."
                 },
