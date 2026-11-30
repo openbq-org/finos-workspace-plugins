@@ -39,16 +39,9 @@ test("the composed catalog retains base Workspace validation and plugin definiti
   rejects(widget("file", {}, { sheet: 1 }), /sheet/i);
 });
 
-test("SSRM, paged SQL, and nonempty grid events need POST", () => {
+test("SSRM and paged SQL need POST", () => {
   rejects(widget("ssrm"), /method|POST/i);
   rejects(widget("sql", { params: [param("sql")] }, { serverSide: true }), /method|POST/i);
-  for (const id of ["table", "infinite", "streaming", "file", "sql"]) {
-    const params = id === "sql" ? [param("query")] : id === "infinite" ? [param("offset", "number")] : [];
-    assert.deepEqual(issues(widget(id, { params }, { gridEvents: [] })), [], id);
-    rejects(widget(id, { params }, { gridEvents: ["cellClicked"] }), /method|POST/i);
-    assert.deepEqual(issues(widget(id, { method: "POST", params }, { gridEvents: ["cellClicked"] })), [], id);
-  }
-  assert.deepEqual(issues(widget("ssrm", { method: "POST" }, { gridEvents: ["cellClicked"] })), []);
 });
 
 test("client SQL can use GET with its declared statement parameter", () => {

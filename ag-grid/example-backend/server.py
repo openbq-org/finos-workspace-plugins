@@ -71,8 +71,7 @@ async def live(_request: Request) -> JSONResponse:
     return JSONResponse(ag_table_chart.live(int(time.time() // LIVE_SECONDS)))
 
 
-async def positions_book(request: Request) -> JSONResponse:
-    positions.BOOK.apply((await body_of(request)).get("event"))
+async def positions_book(_request: Request) -> JSONResponse:
     return JSONResponse(positions.BOOK.answer())
 
 

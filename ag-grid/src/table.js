@@ -5,7 +5,6 @@ import { mountFilterBar } from "./filterBar.js";
 import { chartName } from "./names.js";
 import { savedSetup, withColumnSetup } from "./columnSetup.js";
 import { FormulasPanel, formulaColumnDefs, formulaColumnsOf, savedFormulas } from "./formulas.js";
-import { attachGridEvents } from "./gridEvents.js";
 import {
   applyPresetState,
   applyTheme,
@@ -271,7 +270,7 @@ function element(className, style = {}) {
   return node;
 }
 
-export function mountTable({ model, el, signal, experimental, tracker, saved = {}, shouldSendGridEvent, applyGridEventAnswers = true }) {
+export function mountTable({ model, el, signal, experimental, tracker, saved = {} }) {
   el.replaceChildren();
 
   const columnSetup = savedSetup(saved.columnSetup);
@@ -292,7 +291,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   let currentGridOptions = initial.gridOptions;
   let tracked = [];
   const flashTimers = new Set();
-  let answered = null;
   let gridRestored = false;
 
   const invoke = async (command, message) => {
@@ -361,7 +359,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
           formulas = savedFormulas(list);
           tracker.state.formulas = formulas;
           tracker.persist();
-          const data = answered ?? model.get("data");
+          const data = model.get("data");
           if (data !== undefined && data !== null) apply(normalizeData(data, defOf(), transposedChoice, formulas));
         },
       },
@@ -388,15 +386,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     if (!api.isDestroyed()) api.setGridOption("overlayNoRowsTemplate", `<span class="ag-overlay-no-rows-center">${noRowsText(api)}</span>`);
   };
   api.addEventListener("filterChanged", updateOverlay);
-
-  const detachGridEvents = attachGridEvents(api, table.gridEvents, {
-    experimental,
-    shouldSend: shouldSendGridEvent,
-    onAnswer: applyGridEventAnswers ? (data) => {
-      answered = data;
-      apply(normalizeData(data, defOf(), transposedChoice, formulas));
-    } : undefined,
-  });
 
   const chartSetting = () => (model.get("config") || {}).chart;
   const setChartSetting = (on) => {
@@ -488,7 +477,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     tracker.state.transposed = on;
     tracker.persist();
     if (on && chartView?.isOpen) chartView.close();
-    const data = answered ?? model.get("data");
+    const data = model.get("data");
     if (data !== undefined && data !== null) apply(normalizeData(data, defOf(), transposedChoice, formulas));
   };
 
@@ -586,13 +575,9 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   apply(initial, model.get("data") !== undefined && model.get("data") !== null);
 
   const onDataChange = () => {
-    const data = answered ?? model.get("data");
+    const data = model.get("data");
     if (data === undefined || data === null) return;
     apply(normalizeData(data, defOf(), transposedChoice, formulas));
-  };
-  const onData = () => {
-    answered = null;
-    onDataChange();
   };
 
   let chartSettings = JSON.stringify(chartSettingsOf(model));
@@ -619,7 +604,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     if (activeRules.length && !api.isDestroyed()) api.redrawRows();
   };
 
-  model.on("change:data", onData);
+  model.on("change:data", onDataChange);
   model.on("change:definition", onDataChange);
   model.on("change:theme", onThemeChange);
   model.on("change:config", onThemeChange);
@@ -627,7 +612,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
 
   signal.addEventListener("abort", () => {
     model.off("msg:custom", onAction);
-    model.off("change:data", onData);
+    model.off("change:data", onDataChange);
     model.off("change:definition", onDataChange);
     model.off("change:theme", onThemeChange);
     model.off("change:config", onThemeChange);
@@ -635,7 +620,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     model.off("change:params", onParamsChange);
     for (const timer of flashTimers) clearTimeout(timer);
     flashTimers.clear();
-    detachGridEvents();
     api.removeEventListener("filterChanged", updateOverlay);
     detach();
     detachActions();

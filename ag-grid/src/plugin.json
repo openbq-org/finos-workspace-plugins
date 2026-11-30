@@ -189,14 +189,14 @@
       {
         "id": "table",
         "name": "AgGrid table",
-        "description": "A backend's rows in AgGrid with OpenBQ's table configuration, row groups, pivot, calculated columns, charts, and grid events sent back to the endpoint.",
+        "description": "A backend's rows in AgGrid with OpenBQ's table configuration, row groups, pivot, calculated columns and charts.",
         "category": "Data",
         "handles": [
           {
             "type": "aggrid-table",
             "response": {
               "accepts": "json",
-              "description": "A list of records, a column map, pandas split rows, or an AG Grid envelope with columnDefs, rowData and gridOptions. Grid-event replies may return replacement rows, a transaction, an empty acknowledgment or an error.",
+              "description": "A list of records, a column map, pandas split rows, an AG Grid envelope with columnDefs, rowData and gridOptions, a transaction that changes the rows the grid has, or an error.",
               "schema": {
                 "anyOf": [
                   {
@@ -331,11 +331,6 @@
                         "type": "string"
                       }
                     }
-                  },
-                  {
-                    "type": "object",
-                    "maxProperties": 0,
-                    "description": "An empty acknowledgment to a grid event."
                   }
                 ]
               }
@@ -343,7 +338,7 @@
             "definition": {
               "type": "object",
               "additionalProperties": false,
-              "description": "data[\"aggrid-table\"]: the table's columns, formats, chart view, the layout a new card opens with, and the grid events sent to the backend.",
+              "description": "data[\"aggrid-table\"]: the table's columns, formats, chart view and the layout a new card opens with.",
               "properties": {
                 "enableCharts": {
                   "type": "boolean",
@@ -399,27 +394,6 @@
                     "$ref": "#/$defs/column"
                   },
                   "description": "The columns, in order: each names a field of the rows and how it shows. The fields it does not name show after them, unless showAll is false."
-                },
-                "gridEvents": {
-                  "type": "array",
-                  "maxItems": 11,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "cellClicked",
-                      "cellDoubleClicked",
-                      "cellValueChanged",
-                      "selectionChanged",
-                      "filterChanged",
-                      "sortChanged",
-                      "columnRowGroupChanged",
-                      "columnPivotChanged",
-                      "columnValueChanged",
-                      "columnPivotModeChanged",
-                      "rowGroupOpened"
-                    ]
-                  },
-                  "description": "Grid events to send with the grid state to the registered POST endpoint. It can answer with updated rows or a transaction. Empty by default."
                 },
                 "enableCellExpressions": {
                   "type": "boolean",
@@ -2639,27 +2613,6 @@
                   "$ref": "#/$defs/chartView",
                   "description": "The chart of the current page's rows that the card's Chart toggle switches to, as on the table widget."
                 },
-                "gridEvents": {
-                  "type": "array",
-                  "maxItems": 11,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "cellClicked",
-                      "cellDoubleClicked",
-                      "cellValueChanged",
-                      "selectionChanged",
-                      "filterChanged",
-                      "sortChanged",
-                      "columnRowGroupChanged",
-                      "columnPivotChanged",
-                      "columnValueChanged",
-                      "columnPivotModeChanged",
-                      "rowGroupOpened"
-                    ]
-                  },
-                  "description": "Grid events to send with the grid state to the registered POST endpoint. Event replies are independent of page results. Empty by default."
-                },
                 "columnsDefs": {
                   "type": "array",
                   "maxItems": 256,
@@ -3486,27 +3439,6 @@
                   "type": "string",
                   "maxLength": 128,
                   "description": "A dot path to the total row count, when it is not rowCount, lastRow, total, totalCount, count, totalRecords or @odata.count."
-                },
-                "gridEvents": {
-                  "type": "array",
-                  "maxItems": 11,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "cellClicked",
-                      "cellDoubleClicked",
-                      "cellValueChanged",
-                      "selectionChanged",
-                      "filterChanged",
-                      "sortChanged",
-                      "columnRowGroupChanged",
-                      "columnPivotChanged",
-                      "columnValueChanged",
-                      "columnPivotModeChanged",
-                      "rowGroupOpened"
-                    ]
-                  },
-                  "description": "Grid events to send with the grid state to the registered POST endpoint. Event replies are independent of block results. Empty by default."
                 }
               },
               "$defs": {
@@ -4425,7 +4357,7 @@
             "definition": {
               "type": "object",
               "additionalProperties": false,
-              "description": "data[\"aggrid-streaming\"]: the table's columns, formats, chart view and layout, the grid events sent to the backend, and how the stream's rows are kept.",
+              "description": "data[\"aggrid-streaming\"]: the table's columns, formats, chart view and layout, and how the stream's rows are kept.",
               "properties": {
                 "enableCharts": {
                   "type": "boolean",
@@ -4481,27 +4413,6 @@
                     "$ref": "#/$defs/column"
                   },
                   "description": "The columns, in order: each names a field of the rows and how it shows. The fields it does not name show after them, unless showAll is false."
-                },
-                "gridEvents": {
-                  "type": "array",
-                  "maxItems": 11,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "cellClicked",
-                      "cellDoubleClicked",
-                      "cellValueChanged",
-                      "selectionChanged",
-                      "filterChanged",
-                      "sortChanged",
-                      "columnRowGroupChanged",
-                      "columnPivotChanged",
-                      "columnValueChanged",
-                      "columnPivotModeChanged",
-                      "rowGroupOpened"
-                    ]
-                  },
-                  "description": "Grid events to send with the grid state to the registered POST endpoint. It can answer with updated rows or a transaction. Empty by default."
                 },
                 "enableCellExpressions": {
                   "type": "boolean",
@@ -6560,27 +6471,6 @@
                     "$ref": "#/$defs/column"
                   },
                   "description": "The columns, in order: each names a field of the rows and how it shows. The fields it does not name show after them, unless showAll is false."
-                },
-                "gridEvents": {
-                  "type": "array",
-                  "maxItems": 11,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "cellClicked",
-                      "cellDoubleClicked",
-                      "cellValueChanged",
-                      "selectionChanged",
-                      "filterChanged",
-                      "sortChanged",
-                      "columnRowGroupChanged",
-                      "columnPivotChanged",
-                      "columnValueChanged",
-                      "columnPivotModeChanged",
-                      "rowGroupOpened"
-                    ]
-                  },
-                  "description": "Grid events to send while showing data from the registered POST endpoint. The endpoint returns JSON for event requests. Empty by default."
                 },
                 "enableCellExpressions": {
                   "type": "boolean",
@@ -8873,27 +8763,6 @@
                   "minimum": 10,
                   "maximum": 5000,
                   "description": "Rows per page and per request when serverSide is true (100 by default)."
-                },
-                "gridEvents": {
-                  "type": "array",
-                  "maxItems": 11,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "cellClicked",
-                      "cellDoubleClicked",
-                      "cellValueChanged",
-                      "selectionChanged",
-                      "filterChanged",
-                      "sortChanged",
-                      "columnRowGroupChanged",
-                      "columnPivotChanged",
-                      "columnValueChanged",
-                      "columnPivotModeChanged",
-                      "rowGroupOpened"
-                    ]
-                  },
-                  "description": "Result grid events to send to the registered POST endpoint with the grid state and current query. Event replies are independent of SQL results. Empty by default."
                 },
                 "columnsDefs": {
                   "type": "array",

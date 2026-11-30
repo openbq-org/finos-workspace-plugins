@@ -43,7 +43,7 @@ One example of each widget type ([grids.py](grids.py)), in the category *AgGrid 
 
 | Widget | Type | Route | Shows |
 |---|---|---|---|
-| Positions, recalculated by the backend | `aggrid-table` | `POST /ag-grid/positions` | `gridEvents: ["cellValueChanged"]`: an edited quantity or price goes to the backend as the JSON body, with `core:data:query`, which answers with the book recalculated ([positions.py](positions.py)). A calculated column, *Notional at -20%*, and target prices written as `=` expressions. |
+| Positions | `aggrid-table` | `POST /ag-grid/positions` | Five positions with editable quantity and price ([positions.py](positions.py)). A calculated column, *Notional at -20%*, and target prices written as `=` expressions. |
 | Trades, server-side | `aggrid-ssrm` | `POST /ag-grid/trades/ssrm` | AG Grid's request as the whole body, as a backend written for it expects: 20,000 generated trades, paged, sorted, filtered (column filters or the Advanced Filter), grouped, aggregated and pivoted by the backend ([trades.py](trades.py)). The WebSocket `/ag-grid/trades/updates` sends server-side transactions that move prices. |
 | Trades, infinite (request in the body) | `aggrid-infinite` | `POST /ag-grid/trades/infinite/state` | No block params: each block's `startRow`, `endRow`, `sortModel` and `filterModel` are the JSON body, answered with `rowData` and `rowCount`. |
 | Trades, infinite (offset and limit) | `aggrid-infinite` | `GET /ag-grid/trades/infinite/rest` | Hidden `offset`, `limit`, `sort`, `order` and `filterModel` (the grid's filters as JSON) query params, answered with `items` and `total`. |

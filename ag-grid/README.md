@@ -147,41 +147,6 @@ card's data, and adds the grid's keys at the top of the body. The params the wid
 `in: "body"` stay in the body, and the grid never sends a key of the same name. A body is at most
 256 KiB.
 
-### Grid events
-
-Every connected widget type can opt in with `gridEvents` under `data["<widget-type>"]`.
-For example, a server-side widget can set `data["aggrid-ssrm"].gridEvents` to
-`["cellClicked", "selectionChanged"]`. The list is empty by default.
-
-Supported events are `cellClicked`, `cellDoubleClicked`, `cellValueChanged`,
-`selectionChanged`, `filterChanged`, `sortChanged`, `columnRowGroupChanged`,
-`columnPivotChanged`, `columnValueChanged`, `columnPivotModeChanged`, and `rowGroupOpened`.
-The widget sends events its row model emits. For a cell edit, Workspace sends a body like this:
-
-```json
-{
-  "event": { "type": "cellValueChanged", "rowId": "P3", "colId": "quantity", "oldValue": 100, "newValue": 150 },
-  "filterModel": {},
-  "sortModel": [{ "colId": "symbol", "sort": "asc" }],
-  "rowGroupCols": [],
-  "pivotCols": [],
-  "valueCols": [],
-  "pivotMode": false,
-  "selectedRowIds": [],
-  "selectedRowCount": 0
-}
-```
-
-`selectedRowIds` holds at most 1,000 IDs, and `selectedRowCount` counts every selected row.
-Handle a request with an `event` separately from the initial data request and the page or block
-requests. Return `{}` or JSON `null` to acknowledge an event. Table and streaming endpoints can
-also return rows or a `transaction` for the grid to apply. Server-side, infinite, and SQL result
-grids keep their normal data path. Workspace includes the active SQL query in SQL event requests.
-
-A connected file endpoint returns file bytes for the ordinary card request and JSON for event
-requests. Opening a local file keeps its events in the card. GET-only endpoints can keep serving
-their normal requests. Use a registered POST endpoint to send grid events.
-
 ### Linked dashboard parameters
 
 All six widgets can set a dashboard parameter from a clicked column. Declare the parameter on
@@ -204,7 +169,6 @@ Clicking `location` writes that row's `id` to `event_id`. Omit `valueField` to u
 cell's value. Workspace applies the new value to the linked group. Server-side and SQL widgets
 match the exact returned column names. SQL result columns can use unique aliases, and SQL widgets
 use a separate parameter from the `sql` or `query` parameter that carries the statement.
-This action works independently of the `gridEvents` POST option.
 
 ### Validate an AG Grid widget catalog
 
@@ -212,7 +176,7 @@ The package includes `assets/widgets.schema.json`, a Draft-07 schema for catalog
 the six AG Grid types. Point the catalog's `$schema` at that file to use it in an editor. It combines
 Workspace's standard widget and parameter schemas with the plugin's `data["<type>"]` and
 JSON response schemas. The schema flags missing SQL statement parameters and GET endpoints
-that need POST for paging or grid events.
+that need POST for paging.
 
 From this directory, generate the schema or check an existing catalog:
 
@@ -311,7 +275,7 @@ grouping, pivot, aggregation or `showCellChange`.
 | `emptyValue` | The text of an empty cell, such as `-`. Empty by default. |
 | `columnState`, `filterModel` | The layout and the filters a new card opens with. `columnState` holds parts of an AG Grid grid state (`sort`, `rowGroup`, `pivot`, `aggregation`, `columnOrder`, `columnVisibility`, `columnPinning`, `columnSizing`, `columnGroup`, `filter`, `sideBar`), directly or under `default`; `filterModel` is an AG Grid filter model keyed by column. Only the parts named change: a column's own `rowGroup` stays unless `columnState` sets the row groups. Once a user changes the card, its own saved layout is used instead. |
 | `wsRowIdColumn`, `wsRowIdColumns` | The field that identifies a row across refreshes (default `id`), or several fields whose values joined with `-` make the id, so changed rows are applied as transactions and `showCellChange` knows which cell moved. |
-| `gridEvents`, `enableCellExpressions` | See [Grid events](#grid-events) and [Expressions](#expressions). |
+| `enableCellExpressions` | See [Expressions](#expressions). |
 | `enableFormulas` | The Formulas panel, below. On unless `false`. |
 
 **Cell clicks** (`renderFn: "cellOnClick"`):

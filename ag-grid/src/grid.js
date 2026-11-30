@@ -920,26 +920,6 @@ export function createTracker(model, extra = {}) {
   return { state, persist, record, attach, gridRestored };
 }
 
-export function gridStateOf(api, event) {
-  const grouping = groupingOf(api);
-  const columnsOf = (ids) => ids.map((id) => {
-    const def = api.getColumn(id)?.getColDef();
-    return { id, displayName: def?.headerName ?? id, field: def?.field ?? id };
-  });
-  const selected = api.getSelectedNodes();
-  return {
-    event,
-    filterModel: filterModelOf(api),
-    sortModel: sortModelOf(api),
-    rowGroupCols: columnsOf(grouping.rowGroups),
-    pivotCols: columnsOf(grouping.pivots),
-    valueCols: grouping.values.map(({ colId, aggFunc }) => ({ ...columnsOf([colId])[0], aggFunc })),
-    pivotMode: grouping.pivotMode,
-    selectedRowIds: selected.slice(0, MAX_STATE_SELECTION).map((n) => n.id),
-    selectedRowCount: selected.length,
-  };
-}
-
 export const MAX_CONTEXT_ROWS_TEXT = 128 * 1024;
 
 export function sampleRows(rows, maxText = MAX_CONTEXT_ROWS_TEXT) {

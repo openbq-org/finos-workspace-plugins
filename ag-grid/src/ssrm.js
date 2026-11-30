@@ -32,7 +32,6 @@ import { onCellClick, renderFnsOf } from "./ag-table-chart/columns.js";
 import { headerFromField } from "./ag-table-chart/format.js";
 import { chartSettingsOf } from "./table.js";
 import { queryEndpoint, sameParam } from "./requests.js";
-import { attachGridEvents } from "./gridEvents.js";
 
 export const DEFAULT_PAGE_SIZE = 100;
 export const PIVOT_SEPARATOR = "|";
@@ -334,7 +333,6 @@ export default {
     const tracker = createTracker(model, { grid: saved.grid ?? null, chartView: saved.chartView ?? null, agentPrompt: null });
     let detach = () => {};
     let detachActions = () => {};
-    let detachGridEvents = () => {};
     let detachParams = () => {};
     let filterBar = null;
     let gridOptions = {};
@@ -387,7 +385,6 @@ export default {
       for (const name of ["columnRowGroupChanged", "columnValueChanged", "columnPivotChanged", "columnPivotModeChanged"]) api.addEventListener(name, () => setTimeout(resize, 0));
       detach = tracker.attach(api);
       detachActions = attachCardActions(api, model);
-      detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
       filterBar = mountFilterBar(api, root, { before: body, enabled: () => (model.get("config") || {}).filterBar !== false });
       const chartFirst = chartSetting() ?? definition.chartView?.enabled === true;
       if (chartsOn) chartView = mountPageChart({ api, gridEl, chartEl, chartView: definition.chartView ?? {}, saved: { ...(saved.chartView ?? {}), open: chartFirst }, model, tracker });
@@ -445,7 +442,6 @@ export default {
       model.off("change:config", onChartSetting);
       detach();
       detachActions();
-      detachGridEvents();
       detachParams();
       filterBar?.destroy();
       chartView?.destroy();

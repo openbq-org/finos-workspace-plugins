@@ -112,25 +112,13 @@ def test_the_web_app_may_call_it(client):
     assert answer.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
-def test_the_positions_table_answers_an_edit_with_the_book_recalculated(client, monkeypatch):
+def test_the_positions_table_answers_the_book_with_its_columns_and_expressions(client, monkeypatch):
     monkeypatch.setattr(positions, "BOOK", positions.Book())
     first = client.post("/ag-grid/positions").json()
-    before = {r["id"]: r for r in first["rowData"]}
     assert round(sum(r["weight"] for r in first["rowData"])) == 100
     assert [c["field"] for c in first["columnDefs"] if c.get("editable")] == ["quantity", "price"]
     assert first["gridOptions"]["enableCellExpressions"] is True
     assert all(r["target"].startswith("=") for r in first["rowData"])
-
-    edit = {"event": {"type": "cellValueChanged", "rowId": "P01", "colId": "quantity", "oldValue": 1200, "newValue": 2400}}
-    after = {r["id"]: r for r in client.post("/ag-grid/positions", json=edit).json()["rowData"]}
-    assert after["P01"]["quantity"] == 2400
-    assert after["P01"]["notional"] == round(2400 * before["P01"]["price"], 2)
-    assert after["P02"]["weight"] < before["P02"]["weight"]
-    assert client.post("/ag-grid/positions", json=edit).json()["rowData"][0]["quantity"] == 2400
-
-    for refused in ({"type": "cellValueChanged", "rowId": "P01", "colId": "symbol", "newValue": "X"}, {"type": "cellValueChanged", "rowId": "P01", "colId": "price", "newValue": -1}, {"type": "cellClicked", "rowId": "P01"}):
-        rows = client.post("/ag-grid/positions", json={"event": refused}).json()["rowData"]
-        assert rows[0]["symbol"] == "AAPL" and rows[0]["price"] == before["P01"]["price"]
 
 
 def test_ssrm_answers_columns_then_blocks_with_the_request_applied(client):
@@ -313,16 +301,6 @@ def test_the_file_examples_are_served_as_files(client):
     assert workbook.content[:2] == b"PK"
     csv = client.get("/ag-grid/files/trades.csv")
     assert csv.headers["content-type"].startswith("text/csv") and csv.text.startswith("id,desk,")
-
-
-def test_a_price_that_is_not_finite_is_refused_and_the_book_keeps_answering(client, monkeypatch):
-    monkeypatch.setattr(positions, "BOOK", positions.Book())
-    for value in ("NaN", "inf", "-inf"):
-        for column in ("price", "quantity"):
-            event = {"type": "cellValueChanged", "rowId": "P01", "colId": column, "newValue": value}
-            assert client.post("/ag-grid/positions", json={"event": event}).status_code == 200
-    row = client.post("/ag-grid/positions", json={}).json()["rowData"][0]
-    assert (row["price"], row["quantity"]) == (227.5, 1200)
 
 
 SQL_CODES = "SELECT 'FX_1' AS code UNION ALL SELECT 'FX1' UNION ALL SELECT '50%' UNION ALL SELECT '501'"

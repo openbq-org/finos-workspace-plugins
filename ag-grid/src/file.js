@@ -96,11 +96,7 @@ export default {
       sheet: typeof saved.sheet === "string" ? saved.sheet : null,
     });
     const rows = rowsModel(model);
-    let connectedRows = false;
-    handle = mountTable({
-      model: rows, el: gridEl, signal, experimental, tracker, saved,
-      shouldSendGridEvent: () => connectedRows, applyGridEventAnswers: false,
-    });
+    handle = mountTable({ model: rows, el: gridEl, signal, experimental, tracker, saved });
 
     current = null;
     let source = null;
@@ -123,7 +119,6 @@ export default {
     let reads = 0;
     const show = async (file, origin, ticket = ++reads) => {
       source = { file, origin };
-      connectedRows = false;
       say("Reading…");
       try {
         const definition = model.get("definition") || {};
@@ -138,7 +133,6 @@ export default {
           return option;
         }));
         sheetPicker.hidden = read.sheets.length < 2;
-        connectedRows = origin === "endpoint";
         rows.setRows(read.rows);
         say(`${read.rows.length.toLocaleString("en")} ${read.rows.length === 1 ? "row" : "rows"}${read.truncated ? " (the first; the file has more)" : ""}`);
       } catch (error) {
@@ -157,7 +151,6 @@ export default {
       const records = rowsOf(data);
       reads += 1;
       source = null;
-      connectedRows = true;
       current = { columns: [...new Set(records.flatMap((r) => Object.keys(r ?? {})))], rows: records, sheets: [], name: "" };
       name.textContent = "";
       sheetPicker.hidden = true;
@@ -168,7 +161,6 @@ export default {
     const openLocal = async (file) => {
       if (!file) return;
       const ticket = ++reads;
-      connectedRows = false;
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (ticket !== reads || signal.aborted) return;
       tracker.state.sheet = null;

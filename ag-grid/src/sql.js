@@ -5,7 +5,6 @@ import { PARAM_TYPES, placeholdersOf, savedSqlParams, savedSqlValues, substitute
 import { backendCall, createDatasource, optionsFor as serverOptionsFor, startColumnsOf, withGroupedParamColumns } from "./ssrm.js";
 import { queryEndpoint } from "./requests.js";
 import { highlightSql } from "./sql/highlight.js";
-import { attachGridEvents } from "./gridEvents.js";
 
 export const SQL_PARAM = "sql";
 /** The body param that carries the query: `sql`, or `query` for a backend that names it so. */
@@ -274,7 +273,6 @@ export default {
     const sourceKey = () => JSON.stringify([editor.value, sqlValues]);
 
     let api = null;
-    let detachGridEvents = () => {};
     let gridHost = null;
     let pending = null;
     let known = [];
@@ -294,7 +292,6 @@ export default {
     };
 
     const destroyGrid = () => {
-      detachGridEvents();
       api?.destroy();
       api = null;
     };
@@ -320,7 +317,6 @@ export default {
       gridHost = element("div", "sx-grid");
       output.replaceChildren(gridHost);
       api = createGrid(gridHost, gridOptionsFor({ model, columnDefs, rowData, pagination: rowData.length > 100, context }));
-      detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
     };
 
     /**
@@ -335,7 +331,6 @@ export default {
       const columnDefs = withGroupedParamColumns(compactColumnDefs(columns, data.rowData ?? []), definition.columnsDefs);
       const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), first: data, say: (text) => { if (text) status.textContent = text; } });
       api = createGrid(gridHost, serverOptionsFor({ model, definition, columnDefs, datasource, context }));
-      detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
       paging = true;
     };
 

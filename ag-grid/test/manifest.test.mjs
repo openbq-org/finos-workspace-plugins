@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 
 import "./dom.mjs";
 import { WIDGETS } from "../src/entry.js";
-import { GRID_EVENTS } from "../src/gridEvents.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(join(root, "src/plugin.json"), "utf8"));
@@ -45,17 +44,16 @@ test("every widget whose type takes a definition reads it", () => {
 });
 
 const definitionOf = (id) => widgets.find((w) => w.id === id).handles[0].definition;
-const TABLE_KEYS = ["enableCharts", "showAll", "transpose", "enableAdvanced", "formatterFn", "wsRowIdColumn", "wsRowIdColumns", "chartView", "columnsDefs", "gridEvents", "enableCellExpressions", "columnState", "filterModel", "emptyValue", "enableFormulas"];
+const TABLE_KEYS = ["enableCharts", "showAll", "transpose", "enableAdvanced", "formatterFn", "wsRowIdColumn", "wsRowIdColumns", "chartView", "columnsDefs", "enableCellExpressions", "columnState", "filterModel", "emptyValue", "enableFormulas"];
 
 test("each widget type's widgets.json definition offers exactly the keys its module reads", () => {
   const keys = (id) => Object.keys(definitionOf(id).properties);
   assert.deepEqual(keys("table"), TABLE_KEYS);
   assert.deepEqual(keys("streaming"), [...TABLE_KEYS, "maxStreamRows", "streamNewestFirst"]);
   assert.deepEqual(keys("file"), [...TABLE_KEYS, "dataKey", "sheet"]);
-  assert.deepEqual(keys("ssrm"), ["table", "pageSize", "wsRowIdColumn", "wsRowIdColumns", "enableCharts", "chartView", "gridEvents", "columnsDefs", "enableCellExpressions"]);
-  assert.deepEqual(keys("infinite"), ["showAll", "formatterFn", "wsRowIdColumn", "wsRowIdColumns", "columnsDefs", "enableCellExpressions", "emptyValue", "blockSize", "maxBlocksInCache", "requestParams", "rowsKey", "totalKey", "gridEvents"]);
-  assert.deepEqual(keys("sql"), ["serverSide", "pageSize", "gridEvents", "columnsDefs"]);
-  for (const { id } of widgets) assert.deepEqual(definitionOf(id).properties.gridEvents.items.enum, GRID_EVENTS, id);
+  assert.deepEqual(keys("ssrm"), ["table", "pageSize", "wsRowIdColumn", "wsRowIdColumns", "enableCharts", "chartView", "columnsDefs", "enableCellExpressions"]);
+  assert.deepEqual(keys("infinite"), ["showAll", "formatterFn", "wsRowIdColumn", "wsRowIdColumns", "columnsDefs", "enableCellExpressions", "emptyValue", "blockSize", "maxBlocksInCache", "requestParams", "rowsKey", "totalKey"]);
+  assert.deepEqual(keys("sql"), ["serverSide", "pageSize", "columnsDefs"]);
 });
 
 test("every widget type's definition describes every property, so widgets.json is written from the schema alone", () => {

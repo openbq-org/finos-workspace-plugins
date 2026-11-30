@@ -39,12 +39,11 @@ def infinite(name: str, description: str, endpoint: str, params: list, definitio
 
 WIDGETS = {
     "aggrid_positions": widget(
-        "Positions, recalculated by the backend",
-        "aggrid-table with gridEvents: edit a quantity or a price, the backend gets the cellValueChanged event and answers with the book recalculated",
+        "Positions",
+        "aggrid-table: positions with editable quantity and price, calculated columns and cell expressions",
         "aggrid-table",
         "/ag-grid/positions",
         method="POST",
-        data={"aggrid-table": {"gridEvents": ["cellValueChanged"]}},
         gridData={"w": 40, "h": 10},
     ),
     "aggrid_ssrm": widget(

@@ -7,7 +7,7 @@ const workspace = JSON.parse(readFileSync(new URL("./schema/workspace.json", imp
 const baseType = "ag-grid-base";
 const ref = (name) => ({ $ref: `#/definitions/${name}` });
 const post = {
-  description: "Use POST for server-side paging or grid event delivery.",
+  description: "Use POST for server-side paging.",
   required: ["method"],
   properties: { method: { const: "POST" } },
 };
@@ -46,7 +46,6 @@ export function widgetsSchemaOf(manifest) {
       const branch = structuredClone(baseWidget);
       branch.properties.type = { ...branch.properties.type, const: type, description: `The widget's type, ${type}` };
       branch.properties.data = { ...branch.properties.data, ...ref(dataName) };
-      branch.allOf.push({ if: optionsOf(type, { gridEvents: { minItems: 1 } }), then: post });
       if (type === "aggrid-ssrm") branch.allOf.push(post);
       if (type === "aggrid-sql") {
         const sql = { paramName: { const: "sql" } };
