@@ -1954,15 +1954,11 @@
                       "description": "Always Feature."
                     },
                     "id": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 200
-                        },
-                        {
-                          "type": "number"
-                        }
+                      "type": [
+                        "string",
+                        "number"
                       ],
+                      "maxLength": 200,
                       "description": "The feature's id."
                     },
                     "bbox": {
@@ -1977,18 +1973,12 @@
                     "properties": {
                       "type": "object",
                       "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 500
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          }
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
                         ],
+                        "maxLength": 500,
                         "description": "A property value of the feature."
                       },
                       "description": "The feature's properties. The one topologyIdKey names holds the feature's name, which the rows give."
@@ -2847,15 +2837,11 @@
                       "description": "Always Feature."
                     },
                     "id": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 200
-                        },
-                        {
-                          "type": "number"
-                        }
+                      "type": [
+                        "string",
+                        "number"
                       ],
+                      "maxLength": 200,
                       "description": "The feature's id."
                     },
                     "bbox": {
@@ -2870,18 +2856,12 @@
                     "properties": {
                       "type": "object",
                       "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 500
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          }
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
                         ],
+                        "maxLength": 500,
                         "description": "A property value of the feature."
                       },
                       "description": "The feature's properties. The one topologyIdKey names holds the feature's name, which the rows give."
@@ -5988,15 +5968,11 @@
                       "description": "Always Feature."
                     },
                     "id": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 200
-                        },
-                        {
-                          "type": "number"
-                        }
+                      "type": [
+                        "string",
+                        "number"
                       ],
+                      "maxLength": 200,
                       "description": "The feature's id."
                     },
                     "bbox": {
@@ -6011,18 +5987,12 @@
                     "properties": {
                       "type": "object",
                       "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 500
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          }
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
                         ],
+                        "maxLength": 500,
                         "description": "A property value of the feature."
                       },
                       "description": "The feature's properties. The one topologyIdKey names holds the feature's name, which the rows give."
@@ -8044,15 +8014,11 @@
                       "description": "Always Feature."
                     },
                     "id": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 200
-                        },
-                        {
-                          "type": "number"
-                        }
+                      "type": [
+                        "string",
+                        "number"
                       ],
+                      "maxLength": 200,
                       "description": "The feature's id."
                     },
                     "bbox": {
@@ -8067,18 +8033,12 @@
                     "properties": {
                       "type": "object",
                       "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 500
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          }
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
                         ],
+                        "maxLength": 500,
                         "description": "A property value of the feature."
                       },
                       "description": "The feature's properties. The one topologyIdKey names holds the feature's name, which the rows give."

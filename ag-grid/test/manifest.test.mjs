@@ -174,7 +174,12 @@ function lintFragment(schema) {
       if (!node.$ref.startsWith("#/$defs/") || !Object.hasOwn(defs, node.$ref.slice(8))) problems.push(`${where}: $ref ${node.$ref}`);
       return;
     }
-    for (const key of ["oneOf", "anyOf"]) (node[key] ?? []).forEach((option, i) => check(option, `${where}/${key}/${i}`, depth + 1));
+    for (const key of ["oneOf", "anyOf"]) {
+      (node[key] ?? []).forEach((option, i) => {
+        check(option, `${where}/${key}/${i}`, depth + 1);
+        if (!typesOf(option).has("object") && !option.$ref) problems.push(`${where}/${key}/${i}: ${key} over something other than a closed object`);
+      });
+    }
     if (node.enum || node.const !== undefined) return;
     const types = typesOf(node);
     if (!types.size && !node.oneOf && !node.anyOf) problems.push(`${where}: no type`);
@@ -183,6 +188,7 @@ function lintFragment(schema) {
         if (node.additionalProperties && typeof node.additionalProperties === "object") check(node.additionalProperties, `${where}/additionalProperties`, depth + 1);
         else problems.push(`${where}: not closed`);
       }
+      if ((node.required ?? []).some((name) => !Object.hasOwn(node.properties ?? {}, name))) problems.push(`${where}: required names a property it does not declare`);
       for (const [name, child] of Object.entries(node.properties ?? {})) check(child, `${where}/properties/${name}`, depth + 1);
     }
     if (types.has("array")) {
