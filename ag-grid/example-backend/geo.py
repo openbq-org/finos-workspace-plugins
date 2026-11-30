@@ -42,8 +42,22 @@ def _unwrap(ring: list[list[float]]) -> list[list[float]]:
     return out
 
 
-def _clamped(ring: list[list[float]], shift: float) -> list[list[float]]:
-    return [[min(180.0, max(-180.0, round(lon + shift, DECIMALS))), lat] for lon, lat in ring]
+def _clip(ring: list[list[float]], edge: float, inside) -> list[list[float]]:
+    out: list[list[float]] = []
+    for a, b in zip(ring, ring[1:], strict=False):
+        if inside(b[0]) != inside(a[0]):
+            t = (edge - a[0]) / (b[0] - a[0])
+            out.append([edge, round(a[1] + t * (b[1] - a[1]), DECIMALS)])
+        if inside(b[0]):
+            out.append([round(b[0], DECIMALS), b[1]])
+    if out and out[0] != out[-1]:
+        out.append(list(out[0]))
+    return out
+
+
+def _within(ring: list[list[float]], shift: float) -> list[list[float]]:
+    moved = [[lon + shift, lat] for lon, lat in ring]
+    return _clip(_clip(moved, 180.0, lambda lon: lon <= 180.0), -180.0, lambda lon: lon >= -180.0)
 
 
 def _split(polygon: list[list[list[float]]]) -> list[list[list[list[float]]]]:
@@ -51,7 +65,12 @@ def _split(polygon: list[list[list[float]]]) -> list[list[list[list[float]]]]:
         return [polygon]
     unwrapped = [_unwrap(ring) for ring in polygon]
     east = max(lon for ring in unwrapped for lon, _ in ring) > 180
-    return [[_clamped(ring, 0) for ring in unwrapped], [_clamped(ring, -360 if east else 360) for ring in unwrapped]]
+    parts = []
+    for shift in (0, -360 if east else 360):
+        outer, *holes = [_within(ring, shift) for ring in unwrapped]
+        if len(outer) >= 4:
+            parts.append([outer, *(hole for hole in holes if len(hole) >= 4)])
+    return parts
 
 
 def _geometry(topology: dict, geometry: dict) -> dict | None:
@@ -62,7 +81,14 @@ def _geometry(topology: dict, geometry: dict) -> dict | None:
         polygons = [part for polygon in arcs for part in _split([_line(topology, ring) for ring in polygon])]
     else:
         return None
+    polygons = [[ring for ring in polygon if _area(ring)] for polygon in polygons if polygon and _area(polygon[0])]
+    if not polygons:
+        return None
     return {"type": "Polygon", "coordinates": polygons[0]} if len(polygons) == 1 else {"type": "MultiPolygon", "coordinates": polygons}
+
+
+def _area(ring: list[list[float]]) -> float:
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:], strict=False))) / 2
 
 
 @cache

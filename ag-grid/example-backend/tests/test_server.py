@@ -416,6 +416,15 @@ def test_the_chart_type_examples_draw_real_data_on_a_real_map(client):
             assert all(-180 <= lon <= 180 for lon, _ in ring), feature["properties"]["iso3"]
     fiji = next(f for f in world["features"] if f["properties"]["iso3"] == "FJI")
     assert {lon > 0 for ring in rings_of(fiji["geometry"]) for lon, _ in ring} == {True, False}, "Fiji keeps its islands on both sides of 180°"
+    for feature in world["features"]:
+        for ring in rings_of(feature["geometry"]):
+            area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:])) / 2
+            assert abs(area) > 0, f"{feature['properties']['iso3']} has a ring with no area"
+    russia = next(f for f in world["features"] if f["properties"]["iso3"] == "RUS")
+    on_meridian = [lat for ring in rings_of(russia["geometry"]) for lon, lat in ring if abs(lon) == 180]
+    assert on_meridian and 64 < min(on_meridian) and max(on_meridian) < 72, "only Chukotka meets the 180° meridian"
+    rus_lons = [lon for ring in rings_of(russia["geometry"]) for lon, _ in ring if lon < 0]
+    assert min(rus_lons) >= -180 and max(rus_lons) < -168, "the part of Russia west of 180° is Chukotka alone"
     assert {r["iso3"] for r in rows["aggrid_chart_map_shape"]} <= names
     assert views["aggrid_chart_map_shape"]["topology"] == world
     lines = {f["properties"]["name"] for f in views["aggrid_chart_map_line"]["topology"]["features"] if "name" in f["properties"]}
