@@ -21,6 +21,42 @@ test("answers become a result, a schema or an error", () => {
   assert.deepEqual(gridRows(resultOf(result))[0], { 0: "FX", 1: 3 });
 });
 
+test("SQL syntax highlighting mirrors the saved and edited text in the native editor", async () => {
+  const initial = "SELECT 12";
+  const model = makeModel({ data: { schema }, params: { [SQL_PARAM]: "" }, state: { sql: initial } });
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental });
+  try {
+    const editor = el.querySelector("textarea.sx-editor");
+    const highlight = el.querySelector(".sx-highlight");
+    assert.equal(highlight.getAttribute("aria-hidden"), "true");
+    assert.equal(editor.value, initial);
+    assert.equal(highlight.textContent, initial);
+    assert.equal(highlight.querySelector(".sx-token-keyword").textContent, "SELECT");
+    assert.equal(highlight.querySelector(".sx-token-literal").textContent, "12");
+
+    const updated = "select '<em>literal</em>', 42 -- edited";
+    editor.value = updated;
+    editor.dispatchEvent(new Event("input"));
+    assert.equal(highlight.textContent, updated);
+    assert.equal(highlight.querySelector(".sx-token-keyword").textContent, "select");
+    assert.equal(highlight.querySelector(".sx-token-string").textContent, "'<em>literal</em>'");
+    assert.equal(highlight.querySelector(".sx-token-literal").textContent, "42");
+    assert.equal(highlight.querySelector(".sx-token-comment").textContent, "-- edited");
+    assert.equal(highlight.querySelector("em"), null);
+
+    const toggle = [...el.querySelectorAll(".sx-tool")].find((button) => button.textContent === "Hide editor");
+    toggle.click();
+    assert.equal(editor.hidden && highlight.hidden, true);
+    toggle.click();
+    assert.equal(editor.hidden || highlight.hidden, false);
+    assert.equal(highlight.textContent, updated);
+  } finally {
+    abort.abort();
+  }
+});
+
 test("Run writes the query to the sql body param, and the answer shows in the grid with the tables beside it", async () => {
   const model = makeModel({ data: { schema }, params: { [SQL_PARAM]: "" } });
   const { el, abort } = mount();

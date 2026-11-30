@@ -4,6 +4,7 @@ import { queryName } from "./names.js";
 import { PARAM_TYPES, placeholdersOf, savedSqlParams, savedSqlValues, substitute } from "./sqlParams.js";
 import { createDatasource, optionsFor as serverOptionsFor, startColumnsOf } from "./ssrm.js";
 import { queryEndpoint } from "./requests.js";
+import { highlightSql } from "./sql/highlight.js";
 
 export const SQL_PARAM = "sql";
 /** The body param that carries the query: `sql`, or `query` for a backend that names it so. */
@@ -222,6 +223,8 @@ export default {
     editor.maxLength = MAX_SQL;
     editor.setAttribute("aria-label", "SQL");
     editor.setAttribute("aria-autocomplete", "list");
+    const syntax = element("pre", "sx-highlight");
+    syntax.setAttribute("aria-hidden", "true");
     const popup = element("ul", "sx-complete");
     popup.id = "sx-complete";
     popup.setAttribute("role", "listbox");
@@ -231,7 +234,7 @@ export default {
     const preview = element("div", "sx-preview");
     preview.hidden = true;
     preview.setAttribute("aria-live", "polite");
-    main.append(editor, preview, output, popup);
+    main.append(editor, syntax, preview, output, popup);
     body.append(tables, main);
     root.append(bar, paramStrip, paramEditor, body);
     el.replaceChildren(root);
@@ -246,6 +249,26 @@ export default {
     let editorHidden = saved?.editorHidden === true;
     let editorHeight = Number.isInteger(saved?.editorHeight) && saved.editorHeight >= 40 && saved.editorHeight <= 2000 ? saved.editorHeight : null;
     if (editorHeight) editor.style.height = `${editorHeight}px`;
+    const syncHighlightScroll = () => {
+      syntax.scrollTop = editor.scrollTop;
+      syntax.scrollLeft = editor.scrollLeft;
+    };
+    const syncHighlightSize = () => {
+      syntax.style.width = `${editor.clientWidth}px`;
+      syntax.style.height = `${editor.clientHeight}px`;
+      syncHighlightScroll();
+    };
+    const updateHighlight = () => {
+      highlightSql(syntax, editor.value);
+      syncHighlightSize();
+    };
+    updateHighlight();
+    editor.addEventListener("scroll", syncHighlightScroll);
+    editor.addEventListener("compositionstart", () => { editor.dataset.composing = ""; });
+    editor.addEventListener("compositionend", () => {
+      delete editor.dataset.composing;
+      updateHighlight();
+    });
     let lastSent = null;
     const sourceKey = () => JSON.stringify([editor.value, sqlValues]);
 
@@ -600,6 +623,8 @@ export default {
     const setEditorHidden = (hidden) => {
       editorHidden = hidden;
       editor.hidden = hidden;
+      syntax.hidden = hidden;
+      if (!hidden) syncHighlightSize();
       toggleEditor.textContent = hidden ? "Show editor" : "Hide editor";
       updatePreview();
     };
@@ -621,15 +646,17 @@ export default {
       setEditorHidden(!editorHidden);
       save();
     });
-    if (typeof ResizeObserver === "function") {
-      new ResizeObserver(() => {
+    const editorResize = typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => {
+        syncHighlightSize();
         const height = Math.round(editor.offsetHeight);
         if (!editor.hidden && height >= 40 && height !== editorHeight && editor.style.height) {
           editorHeight = height;
           save();
         }
-      }).observe(editor);
-    }
+      })
+      : null;
+    editorResize?.observe(editor);
     setEditorHidden(editorHidden);
     drawParams();
     updateBadge();
@@ -741,6 +768,7 @@ export default {
 
     editor.addEventListener("focus", () => startCompletion(), { once: true });
     editor.addEventListener("input", (event) => {
+      updateHighlight();
       save();
       updateBadge();
       markStale();
@@ -807,6 +835,7 @@ export default {
     model.on("change:config", onTheme);
     model.on("msg:custom", onEvent);
     signal.addEventListener("abort", () => {
+      editorResize?.disconnect();
       clearTimeout(saveTimer);
       clearTimeout(suggestTimer);
       model.off("change:data", onData);

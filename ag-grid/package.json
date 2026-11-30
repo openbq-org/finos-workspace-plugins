@@ -14,7 +14,8 @@
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
     "ag-charts-enterprise": "12.3.0",
-    "ag-grid-enterprise": "34.3.0"
+    "ag-grid-enterprise": "34.3.0",
+    "prismjs": "1.30.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

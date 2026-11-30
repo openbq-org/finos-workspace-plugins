@@ -129,6 +129,17 @@ body[data-mode="light"] {
   color: var(--ws-foreground);
   font: 12px/1.4 var(--ws-font-family);
   container-type: inline-size;
+  --sx-keyword: #1749a1;
+  --sx-string: #126447;
+  --sx-literal: #8c3e72;
+  --sx-comment: #526575;
+}
+
+.sx[data-mode="dark"] {
+  --sx-keyword: #91c2ff;
+  --sx-string: #9dd8ae;
+  --sx-literal: #f0b6da;
+  --sx-comment: #9ab2c0;
 }
 
 .sx button {
@@ -243,15 +254,53 @@ body[data-mode="light"] {
   min-height: 0;
 }
 
-.sx-editor {
-  resize: none;
+.sx-editor,
+.sx-highlight {
+  box-sizing: border-box;
   border: 0;
-  border-bottom: 1px solid var(--ws-border);
   padding: 8px;
-  background: var(--ws-background);
-  color: var(--ws-foreground);
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 8;
+}
+
+.sx-editor {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  border-bottom: 1px solid var(--ws-border);
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ws-foreground);
   outline: none;
+}
+
+.sx-editor::selection {
+  background: Highlight;
+  color: HighlightText;
+}
+
+.sx-highlight {
+  position: absolute;
+  inset: 0 auto auto 0;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sx-token-keyword { color: var(--sx-keyword); }
+.sx-token-string { color: var(--sx-string); }
+.sx-token-literal { color: var(--sx-literal); }
+.sx-token-comment { color: var(--sx-comment); }
+
+.sx-editor[data-composing] { color: var(--ws-foreground); }
+.sx-editor[data-composing] + .sx-highlight { visibility: hidden; }
+
+@media (forced-colors: active) {
+  .sx-editor { color: CanvasText; }
+  .sx-highlight { display: none; }
 }
 
 .sx-output {
