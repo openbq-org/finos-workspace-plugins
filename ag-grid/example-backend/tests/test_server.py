@@ -1,6 +1,7 @@
 import base64
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,8 @@ from starlette.testclient import TestClient
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
+import chart_types  # noqa: E402
+import geo  # noqa: E402
 import instruments  # noqa: E402
 import positions  # noqa: E402
 import server  # noqa: E402
@@ -67,7 +70,7 @@ def test_every_widget_follows_the_plugins_definition_and_response_schema(client)
     jsonschema = pytest.importorskip("jsonschema")
     known = handles()
     widgets = client.get("/widgets.json").json()
-    assert len(widgets) == 26
+    assert len(widgets) == 35
     assert {w["type"] for w in widgets.values()} == set(known)
     for key, widget in widgets.items():
         handle = known[widget["type"]]
@@ -373,3 +376,43 @@ def test_bad_paging_input_is_an_answer_in_words_not_a_server_error(client):
     assert odd_sort.status_code == 200 and len(odd_sort.json()["rowData"]) == 10
     unfiltered = client.post("/ag-grid/trades/ssrm", json={"startRow": 0, "endRow": 10, "event": {"type": "getRows"}, "filterModel": []})
     assert unfiltered.status_code == 200 and unfiltered.json()["rowCount"] == len(trades.TRADES)
+
+
+def rings_of(geometry: dict) -> list:
+    if geometry["type"] == "Polygon":
+        return geometry["coordinates"]
+    return [ring for polygon in geometry["coordinates"] for ring in polygon]
+
+
+def test_the_chart_type_examples_draw_real_data_on_a_real_map(client):
+    widgets = {key: w for key, w in client.get("/widgets.json").json().items() if w["category"] == chart_types.CATEGORY}
+    views = {key: w["data"]["aggrid-table"]["chartView"] for key, w in widgets.items()}
+    assert sorted(v["chartType"] for v in views.values()) == sorted(["candlestick", "ohlc", "sankey", "chord", "radialGauge", "linearGauge", "mapShape", "mapLine", "mapMarker"])
+    rows = {key: client.get(w["endpoint"]).json() for key, w in widgets.items()}
+    for key, view in views.items():
+        assert rows[key], key
+        assert all(set(view["cellRangeCols"][view["chartType"]]) <= set(row) for row in rows[key]), key
+
+    for key in ("aggrid_chart_candlestick", "aggrid_chart_ohlc"):
+        assert all(r["low"] <= min(r["open"], r["close"]) <= max(r["open"], r["close"]) <= r["high"] for r in rows[key]), key
+    assert len(rows["aggrid_chart_candlestick"]) == 90
+    assert all(date.fromisoformat(r["date"]).weekday() == 0 for r in rows["aggrid_chart_ohlc"])
+
+    book = sum(t["notional"] for t in trades.TRADES)
+    for key in ("aggrid_chart_sankey", "aggrid_chart_chord"):
+        assert abs(sum(r["notional"] for r in rows[key]) - book) < 1, key
+    limits = rows["aggrid_chart_radial_gauge"]
+    assert limits[0]["desk"] == "Rates" and all(0 < r["used"] < r["limit"] for r in limits)
+    assert all(0 < r["var"] <= r["limit"] for r in rows["aggrid_chart_linear_gauge"])
+
+    world = geo.countries()
+    names = {f["properties"]["iso3"] for f in world["features"]}
+    assert len(world["features"]) > 170 and {"USA", "GBR", "DEU", "JPN", "AUS", "BRA", "ZAF"} <= names
+    for feature in world["features"]:
+        for ring in rings_of(feature["geometry"]):
+            assert len(ring) >= 4 and ring[0] == ring[-1], feature["properties"]["iso3"]
+    assert {r["iso3"] for r in rows["aggrid_chart_map_shape"]} <= names
+    assert views["aggrid_chart_map_shape"]["topology"] == world
+    lines = {f["properties"]["name"] for f in views["aggrid_chart_map_line"]["topology"]["features"] if "name" in f["properties"]}
+    assert {r["route"] for r in rows["aggrid_chart_map_line"]} == lines
+    assert all(-90 <= r["latitude"] <= 90 and -180 <= r["longitude"] <= 180 for r in rows["aggrid_chart_map_marker"])

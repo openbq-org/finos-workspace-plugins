@@ -5,8 +5,8 @@ export const STANDALONE = {
   ohlc: { label: "OHLC", roles: ["x", "open", "high", "low", "close"], numbers: ["open", "high", "low", "close"], needs: "a date or category column and four number columns: open, high, low and close" },
   sankey: { label: "Sankey", roles: ["from", "to", "size"], numbers: ["size"], needs: "two text columns, from and to, and a number column" },
   chord: { label: "Chord", roles: ["from", "to", "size"], numbers: ["size"], needs: "two text columns, from and to, and a number column" },
-  radialGauge: { label: "Radial gauge", roles: ["value"], numbers: ["value"], needs: "a number column" },
-  linearGauge: { label: "Linear gauge", roles: ["value"], numbers: ["value"], needs: "a number column" },
+  radialGauge: { label: "Radial gauge", roles: ["value", "max"], numbers: ["value", "max"], optional: ["max"], byName: ["max"], needs: "a number column" },
+  linearGauge: { label: "Linear gauge", roles: ["value", "max"], numbers: ["value", "max"], optional: ["max"], byName: ["max"], needs: "a number column" },
   mapShape: { label: "Map shape", roles: ["id", "color"], numbers: ["color"], optional: ["color"], series: "map-shape", needs: "a text column of the map's feature names" },
   mapLine: { label: "Map line", roles: ["id", "size"], numbers: ["size"], optional: ["size"], series: "map-line", needs: "a text column of the map's feature names" },
   mapMarker: { label: "Map marker", roles: ["latitude", "longitude", "size"], numbers: ["latitude", "longitude", "size"], optional: ["size"], series: "map-marker", needs: "latitude and longitude columns" },
@@ -36,6 +36,7 @@ const NAMED = {
   to: ["to", "target"],
   size: ["size", "value", "amount", "weight", "count"],
   value: ["value"],
+  max: ["max", "limit", "target"],
   id: ["id", "name", "country", "region", "state"],
   color: ["color", "value"],
   latitude: ["latitude", "lat"],
@@ -58,6 +59,14 @@ export function standaloneRoles(columns, chartType, configured) {
   const isNumber = (c) => c.numeric || c.chartDataType === "series";
   for (const role of spec.roles) {
     if (keys[role]) continue;
+    if ((spec.byName ?? []).includes(role)) {
+      const pick = named(role);
+      if (pick) {
+        keys[role] = pick.id;
+        taken.add(pick.id);
+      }
+      continue;
+    }
     const pick = named(role)
       ?? (role === "x" ? free().find((c) => c.chartDataType === "time" || c.chartDataType === "category") : undefined)
       ?? (spec.numbers.includes(role) ? free().find(isNumber) : free().find((c) => !isNumber(c)));
@@ -126,7 +135,8 @@ export function standaloneOptions(chartType, data, { names = {}, chartView = {},
     const values = data.map((d) => d.value);
     const value = values[0] ?? 0;
     const low = values.reduce((a, b) => Math.min(a, b), 0);
-    const high = values.reduce((a, b) => Math.max(a, b), low);
+    const limit = data[0]?.max;
+    const high = typeof limit === "number" && limit > low ? limit : values.reduce((a, b) => Math.max(a, b), low);
     return { ...base, type: chartType === "radialGauge" ? "radial-gauge" : "linear-gauge", value, scale: { min: low, max: high > low ? high : low + 1 } };
   }
   const spec = STANDALONE[chartType];

@@ -16,6 +16,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route, WebSocketRoute
 
 import ag_table_chart
+import chart_types
 import grids
 import files
 import instruments
@@ -59,7 +60,7 @@ async def body_of(request: Request) -> dict:
 
 
 async def widgets(_request: Request) -> JSONResponse:
-    return JSONResponse({**ag_table_chart.WIDGETS, **grids.WIDGETS})
+    return JSONResponse({**ag_table_chart.WIDGETS, **grids.WIDGETS, **chart_types.widgets()})
 
 
 async def company(request: Request) -> JSONResponse:
@@ -171,6 +172,7 @@ app = Starlette(
     routes=[
         Route("/widgets.json", widgets, methods=["GET"]),
         *[Route(f"/ag-table-chart/{name}", table(build), methods=["GET"]) for name, build in TABLES.items()],
+        *[Route(f"/ag-grid/charts/{name}", table(build), methods=["GET"]) for name, build in chart_types.TABLES.items()],
         Route("/ag-table-chart/company", company, methods=["GET"]),
         Route("/ag-table-chart/live", live, methods=["GET"]),
         Route("/ag-grid/positions", positions_book, methods=["POST"]),

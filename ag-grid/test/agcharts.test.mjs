@@ -19,6 +19,7 @@ test("each AG Charts type takes its columns by name, by kind, or in the order ce
   assert.deepEqual(standaloneRoles([col("src"), col("dst"), num("flow")], "sankey").keys, { from: "src", to: "dst", size: "flow" });
   assert.deepEqual(standaloneRoles([col("source"), col("target"), num("value")], "chord").keys, { from: "source", to: "target", size: "value" });
   assert.deepEqual(standaloneRoles([col("name"), num("pnl")], "radialGauge"), { keys: { value: "pnl" }, missing: [] });
+  assert.deepEqual(standaloneRoles([col("desk"), num("used"), num("notional"), num("limit")], "linearGauge").keys, { value: "used", max: "limit" }, "the top of the scale is taken by name only");
   assert.deepEqual(standaloneRoles([col("country"), num("gdp")], "mapShape").keys, { id: "country", color: "gdp" });
   assert.deepEqual(standaloneRoles([col("road"), num("traffic")], "mapLine").keys, { id: "road", size: "traffic" });
   assert.deepEqual(standaloneRoles([col("city"), num("lat"), num("lon"), num("people")], "mapMarker").keys, { latitude: "lat", longitude: "lon", size: "people" });
@@ -68,6 +69,7 @@ test("the options of each AG Charts type", () => {
   const gauge = standaloneOptions("linearGauge", [{ value: 40 }, { value: -10 }, { value: 90 }]);
   assert.deepEqual([gauge.type, gauge.value, gauge.scale], ["linear-gauge", 40, { min: -10, max: 90 }]);
   assert.deepEqual(standaloneOptions("radialGauge", []).scale, { min: 0, max: 1 });
+  assert.deepEqual(standaloneOptions("radialGauge", [{ value: 72.4, max: 100 }, { value: 91, max: 100 }]).scale, { min: 0, max: 100 });
   const shape = standaloneOptions("mapShape", [{ id: "West", color: 3 }], { names: { color: "GDP" }, chartView: { topology: TOPOLOGY, topologyIdKey: "NAME" } });
   assert.equal(shape.topology, TOPOLOGY);
   assert.deepEqual(shape.series, [{ type: "map-shape-background" }, { type: "map-shape", idKey: "id", colorKey: "color", colorName: "GDP", topologyIdKey: "NAME" }]);

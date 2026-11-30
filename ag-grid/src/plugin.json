@@ -1385,7 +1385,7 @@
                         },
                         "description": "The column ids, the category first."
                       },
-                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
+                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value and, if given, the top of the scale; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
                     },
                     "ignoreCellRange": {
                       "type": "boolean",
@@ -2712,7 +2712,7 @@
                         },
                         "description": "The column ids, the category first."
                       },
-                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
+                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value and, if given, the top of the scale; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
                     },
                     "ignoreCellRange": {
                       "type": "boolean",
@@ -5399,7 +5399,7 @@
                         },
                         "description": "The column ids, the category first."
                       },
-                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
+                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value and, if given, the top of the scale; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
                     },
                     "ignoreCellRange": {
                       "type": "boolean",
@@ -7445,7 +7445,7 @@
                         },
                         "description": "The column ids, the category first."
                       },
-                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
+                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value and, if given, the top of the scale; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
                     },
                     "ignoreCellRange": {
                       "type": "boolean",

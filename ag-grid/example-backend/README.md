@@ -55,7 +55,39 @@ One example of each widget type ([grids.py](grids.py)), in the category *AgGrid 
 | Trades SQL | `aggrid-sql` | `POST /ag-grid/sql` | SQLite over the trades and desks ([sqldb.py](sqldb.py)), opened read-only, with an authorizer that allows one read, and a time limit. |
 | Trades SQL, paged on the server | `aggrid-sql` | `POST /ag-grid/sql-pages` | `serverSide: true`: AG Grid's request in the body, next to the `sql` body param; the backend pages, sorts and filters the query as a subquery, with column names checked against the query's own and values bound as parameters. |
 
+## The chart type examples
+
+One example of each chart that AG Charts Enterprise draws and AG Grid does not integrate
+([chart_types.py](chart_types.py)), in the category *AgGrid chart types*. Each is an
+`aggrid-table` widget whose `chartView` opens on the chart, with its columns in
+`cellRangeCols`.
+
+| Widget | Chart | Route | Shows |
+|---|---|---|---|
+| Apple daily prices | `candlestick` | `GET /ag-grid/charts/apple-daily` | 90 trading days of open, high, low and close, and the volume. |
+| Microsoft weekly prices | `ohlc` | `GET /ag-grid/charts/microsoft-weekly` | A year of weekly bars, each week's first open, highest high, lowest low and last close. |
+| Notional from desks to regions | `sankey` | `GET /ag-grid/charts/desk-region-flows` | The 20,000 trades' notional by desk and the region they were booked in. |
+| Notional between regions and currencies | `chord` | `GET /ag-grid/charts/region-currency-flows` | The same notional by region and currency. |
+| Rates desk: limit used | `radialGauge` | `GET /ag-grid/charts/desk-limits` | Each desk's notional as a share of its limit; the gauge shows the first row, the Rates desk, on a scale to its `limit` column. |
+| Value at risk against its limit | `linearGauge` | `GET /ag-grid/charts/desk-var` | Each desk's one-day value at risk and its limit. |
+| Clients by country | `mapShape` | `GET /ag-grid/charts/clients-by-country` | Active clients per country, matched to the map by ISO code (`topologyIdKey: "iso3"`). |
+| Settlement flows between financial centres | `mapLine` | `GET /ag-grid/charts/settlement-routes` | The settled notional on great-circle routes between nine financial centres, which the definition's `topology` adds to the map as lines. |
+| Offices | `mapMarker` | `GET /ag-grid/charts/offices` | The nine offices at their coordinates, sized by headcount. |
+
+The map is Natural Earth's 1:110m countries (public domain), as the npm package
+[sane-topojson](https://www.npmjs.com/package/sane-topojson) 4.0.0 (MIT) ships it in TopoJSON.
+[geo.py](geo.py) reads it from `../node_modules`, a devDependency of the plugin, and turns it into
+the GeoJSON FeatureCollection that `chartView.topology` takes.
+
 ## Run it
+
+Install the plugin's npm packages first, from `..`, for the world map:
+
+```bash
+npm ci --ignore-scripts
+```
+
+Then, here:
 
 ```bash
 python3 -m venv .venv
@@ -64,7 +96,7 @@ python3 -m venv .venv
 ```
 
 Add `http://localhost:7800` under Connections (`MODE=local` accepts `http://localhost:<port>`)
-and put the widgets of the two categories on a dashboard. On macOS, Workspace's API container
+and put the widgets of the three categories on a dashboard. On macOS, Workspace's API container
 reaches it through `host.docker.internal`; on Linux, listen on `0.0.0.0`.
 
 ## Test

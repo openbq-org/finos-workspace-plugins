@@ -35,5 +35,10 @@ jobs:
         working-directory: ag-grid/example-backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.12.1
+      - run: npm ci --ignore-scripts
+        working-directory: ag-grid
       - run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
       - run: .venv/bin/python -m pytest -q tests
