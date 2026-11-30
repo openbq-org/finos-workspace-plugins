@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,27 +16,13 @@ const SHIPPED_ELSEWHERE = {
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-export async function duckdbFiles(duckdbDist) {
-  const extensionFiles = {};
-  for (const [name, digest] of Object.entries(EXTENSIONS)) {
+export function duckdbExtensionFiles() {
+  return Object.fromEntries(Object.entries(EXTENSIONS).map(([name, digest]) => {
     const file = `${name}.duckdb_extension.wasm`;
-    const cached = join(here, ".cache", DUCKDB_VERSION, file);
-    if (!existsSync(cached) || sha256(readFileSync(cached)) !== digest) {
-      const url = `https://extensions.duckdb.org/${DUCKDB_VERSION}/wasm_eh/${file}`;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`${url}: ${response.status}`);
-      const bytes = Buffer.from(await response.arrayBuffer());
-      if (sha256(bytes) !== digest) throw new Error(`${url} does not match its pinned SHA-256`);
-      mkdirSync(dirname(cached), { recursive: true });
-      writeFileSync(cached, bytes);
-    }
-    extensionFiles[`assets/${file}`] = cached;
-  }
-  return {
-    "assets/duckdb-eh.wasm": join(duckdbDist, "duckdb-eh.wasm"),
-    "assets/duckdb-browser-eh.worker.js": join(duckdbDist, "duckdb-browser-eh.worker.js"),
-    ...extensionFiles,
-  };
+    const bytes = readFileSync(join(here, "third-party", "duckdb-extensions", DUCKDB_VERSION, file));
+    if (sha256(bytes) !== digest) throw new Error(`${file} does not match its pinned SHA-256`);
+    return [file, bytes];
+  }));
 }
 
 export function copyLicenses(out, metafile, duckdbDist) {

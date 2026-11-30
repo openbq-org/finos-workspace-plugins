@@ -555,11 +555,11 @@ npm run verify  # checks the package as Workspace's discovery does, prints its d
 
 The build bundles the plugin and its dependencies into the one module `entry.js`, because a
 plugin frame loads a single module. It copies `entry.css`, the icons, the skill, DuckDB-WASM's
-WebAssembly and worker, and DuckDB's `autocomplete` and `json` extensions. The extensions are
-downloaded from `extensions.duckdb.org` once, checked against their pinned SHA-256 and kept in
-`.cache/`. The build writes every bundled package's licence under `licenses/`, takes DuckDB's
-licence texts from `third-party/`, computes the checksum, and writes `plugin.json` with `version`
-and `checksum`.
+WebAssembly and worker, and DuckDB's `autocomplete` and `json` extensions. The build reads the
+extensions from `third-party/` and verifies their pinned SHA-256 hashes before packaging them.
+The build writes every bundled package's licence under `licenses/`, takes DuckDB's licence
+texts from `third-party/`, computes the checksum, and writes `plugin.json` with `version` and
+`checksum`.
 
 The package Workspace consumes is the folder `dist/ag-grid/<version>/`:
 

@@ -393,7 +393,7 @@ export const MAX_PROMPT_TEXT = 12_000;
 
 function markdownCell(value) {
   const plain = plainCell(value);
-  return plain === null ? "" : String(plain).replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
+  return plain === null ? "" : String(plain).replace(/[\\|]/g, "\\$&").replace(/[\r\n]+/g, " ");
 }
 
 /**

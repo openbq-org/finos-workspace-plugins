@@ -35,6 +35,19 @@ test("the AI agent reads the columns the user sees, formulas included, with thei
   }
 });
 
+test("Markdown selection escapes backslashes and pipes in headers and cells", () => {
+  const row = { rowIndex: 0 };
+  const api = {
+    getCellRanges: () => [{ columns: [{}], startRow: row, endRow: row }],
+    getDisplayNameForColumn: () => String.raw`Name\|Desk`,
+    getDisplayedRowAtIndex: () => row,
+    getCellValue: () => String.raw`C:\team\|Research` + "\r\nweekly",
+  };
+  assert.equal(selectionMarkdown(api), String.raw`| Name\\\|Desk |
+| --- |
+| C:\\team\\\|Research weekly |`);
+});
+
 test("the context menu asks the AI agent about the selected cells, and copies all rows, through the clipboard", async () => {
   const { el, abort } = await render({ data, definition });
   try {

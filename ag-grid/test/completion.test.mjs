@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { duckdbFiles } from "../duckdb-assets.mjs";
-import { completerFor, EXTENSIONS, kindOf, mirrorStatements, usable } from "../src/sql/completion.js";
+import { duckdbExtensionFiles } from "../duckdb-assets.mjs";
+import { completerFor, kindOf, mirrorStatements, usable } from "../src/sql/completion.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const duckdb = createRequire(import.meta.url)("@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs");
@@ -26,12 +26,12 @@ const FILES = [
 let completer;
 
 before(async () => {
-  await duckdbFiles(dist);
   const home = mkdtempSync(join(tmpdir(), "ag-grid-sql-test-"));
   const extensions = join(home, ".duckdb/extensions/extensions.duckdb.org/v1.5.4/wasm_eh");
   mkdirSync(extensions, { recursive: true });
-  for (const name of EXTENSIONS)
-    copyFileSync(join(root, ".cache/v1.5.4", `${name}.duckdb_extension.wasm`), join(extensions, `${name}.duckdb_extension.wasm`));
+  for (const [name, bytes] of Object.entries(duckdbExtensionFiles())) {
+    writeFileSync(join(extensions, name), bytes);
+  }
   process.env.HOME = home;
   const db = await duckdb.createDuckDB(
     { mvp: { mainModule: join(dist, "duckdb-mvp.wasm") }, eh: { mainModule: join(dist, "duckdb-eh.wasm") } },
