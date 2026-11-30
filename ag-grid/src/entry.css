@@ -66,41 +66,6 @@ body[data-mode="light"] {
 
 .ag-table-chart-chart { background: var(--ws-background); }
 
-.ag-artifact-controls {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 5px 8px;
-  font: 12px/1.4 var(--ws-font-family);
-}
-
-.ag-artifact-controls button,
-.ag-artifact-controls summary {
-  padding: 3px 8px;
-  border: 1px solid var(--ws-border);
-  border-radius: 4px;
-  background: var(--ws-background);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.ag-artifact-controls button[aria-pressed="true"] {
-  background: var(--ws-foreground);
-  color: var(--ws-background);
-}
-
-.ag-artifact-controls details > div {
-  position: absolute;
-  z-index: 1;
-  display: grid;
-  gap: 2px;
-  padding: 4px;
-  background: var(--ws-background);
-  border: 1px solid var(--ws-border);
-  border-radius: 4px;
-}
-
 .ag-cell.ag-table-chart-has-card {
   cursor: help;
   text-decoration: underline;

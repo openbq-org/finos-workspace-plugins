@@ -631,16 +631,6 @@ export const ACTION_AUTOSIZE = "autosize";
 export const ACTION_CLEAR_FILTERS = "clear-filters";
 export const ACTION_RESET_COLUMNS = "reset-columns";
 
-export function runGridAction(api, id) {
-  if (api.isDestroyed()) return;
-  if (id === ACTION_AUTOSIZE) api.autoSizeAllColumns();
-  if (id === ACTION_RESET_COLUMNS) resetColumns(api);
-  if (id === ACTION_CLEAR_FILTERS) {
-    api.setFilterModel(null);
-    api.applyColumnState({ defaultState: { sort: null } });
-  }
-}
-
 export function attachCardActions(api, model) {
   const onConfig = () => {
     if (!api.isDestroyed() && fullStatusBars.has(api)) {
@@ -649,7 +639,13 @@ export function attachCardActions(api, model) {
     }
   };
   const onEvent = (event) => {
-    if (event?.kind === "workspace-event" && event.name === "action") runGridAction(api, event.id);
+    if (event?.kind !== "workspace-event" || event.name !== "action" || api.isDestroyed()) return;
+    if (event.id === ACTION_AUTOSIZE) api.autoSizeAllColumns();
+    if (event.id === ACTION_RESET_COLUMNS) resetColumns(api);
+    if (event.id === ACTION_CLEAR_FILTERS) {
+      api.setFilterModel(null);
+      api.applyColumnState({ defaultState: { sort: null } });
+    }
   };
   model.on("change:config", onConfig);
   model.on("msg:custom", onEvent);

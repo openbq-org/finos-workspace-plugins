@@ -98,7 +98,6 @@ test("every skill is a markdown file under src/skills, and the artifact has a cl
   const artifacts = widgets.filter((w) => w.artifact);
   assert.deepEqual(artifacts.map((w) => w.id), ["table"]);
   assert.equal(artifacts[0].artifact.data.additionalProperties, false);
-  assert.deepEqual(artifacts[0].model.traits.capabilities, { bind: "capabilities", access: "read" });
 });
 
 test("the grid widgets have the card's Chart toggle and menu items, and the SQL widget creates a static table", () => {

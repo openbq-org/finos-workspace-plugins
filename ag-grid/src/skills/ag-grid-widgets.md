@@ -32,9 +32,9 @@ Use `ag-grid/table` to show rows in the conversation. The user can add the card 
 - `rowData` is the rows: objects of strings, numbers, booleans or nulls. At most 1,000 rows, and a value at most 500 characters.
 - `columnDefs` is optional. Leave it out and the columns are the keys of the rows, with numbers right-aligned and formatted. Give it when you want other headers (`headerName`), an order, a `width`, or `type: "numericColumn"` for a number that arrives as text.
 - A `field` is the key of the row's value. Keys that are not in `columnDefs` are not shown.
-- **A chart**: add `chartView: { enabled: true, chartType }` and mark one column `chartDataType: "category"` (the axis) and the value columns `"series"`. Chart types include `groupedColumn`, `stackedColumn`, `groupedBar`, `line`, `stackedLine`, `area`, `stackedArea`, `pie`, `donut`, `scatter`, `bubble`, `histogram`, `waterfall`, `treemap`, `heatmap`, `funnel` and `columnLineCombo`. The artifact opens as the chart, and its Chart button switches between the table and chart. Grid actions apply to the supplied rows.
+- **A chart**: add `chartView: { enabled: true, chartType }` and mark one column `chartDataType: "category"` (the axis) and the value columns `"series"`. Chart types include `groupedColumn`, `stackedColumn`, `groupedBar`, `line`, `stackedLine`, `area`, `stackedArea`, `pie`, `donut`, `scatter`, `bubble`, `histogram`, `waterfall`, `treemap`, `heatmap`, `funnel` and `columnLineCombo`. The artifact opens as a chart of the supplied rows.
 
-## Writing widgets.json for these widgets
+## Dashboard widget definitions
 
 The `type` is the AgGrid type, and the widget's options go in `data["<type>"]`, such as `data["aggrid-table"]`.
 

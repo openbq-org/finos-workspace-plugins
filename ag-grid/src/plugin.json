@@ -1747,10 +1747,6 @@
               "bind": "config",
               "access": "readwrite"
             },
-            "capabilities": {
-              "bind": "capabilities",
-              "access": "read"
-            },
             "theme": {
               "bind": "theme",
               "access": "read"
@@ -1871,7 +1867,7 @@
           "minH": 8
         },
         "artifact": {
-          "description": "Interactive rows or query results in AG Grid, with sorting, filters, grouping, pivoting and a Chart switch. Set chartView.enabled to open on a chart, with chartDataType category for the axis and series for values.",
+          "description": "Display supplied rows in AG Grid with sorting, filters, grouping and pivoting. Set chartView.enabled to open on a chart, with chartDataType category for the axis and series for values.",
           "data": {
             "type": "object",
             "additionalProperties": false,

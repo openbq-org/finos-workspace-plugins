@@ -104,9 +104,8 @@ async function render(values) {
 const chartToggle = (model, chart) => model.push("config", { ...(model.get("config") || {}), chart });
 
 test("the card's Chart toggle says so, and goes back off, when no column can be charted or charts are off", async () => {
-  const { model, el, abort } = await render({ data: [{ name: "a", note: "x" }], definition: { chartView: { enabled: false } }, capabilities: ["core:ui:button"] });
+  const { model, abort } = await render({ data: [{ name: "a", note: "x" }], definition: { chartView: { enabled: false } } });
   try {
-    assert.equal(el.querySelector(".ag-artifact-controls"), null, "the card draws no buttons of its own");
     notifications.length = 0;
     chartToggle(model, true);
     await settle(50);
@@ -155,7 +154,7 @@ test("the card's Chart toggle switches between the chart and the table, each kee
   }
 });
 
-test("a chat artifact switches views and clears the grid without writing host config", async () => {
+test("a static chat artifact opens as a chart without rendering card controls", async () => {
   const model = makeModel({
     capabilities: ["core:default", "core:data:read", "core:state:write", "core:ui:notify"],
     definition: {},
@@ -165,13 +164,9 @@ test("a chat artifact switches views and clears the grid without writing host co
       chartView: { enabled: true, chartType: "groupedColumn" },
     },
   });
-  const configured = [];
   const set = model.set.bind(model);
   model.set = (key, value) => {
-    if (key === "config") {
-      configured.push(value);
-      throw new Error("Artifact configuration is read-only");
-    }
+    if (key === "config") throw new Error("Artifact configuration is read-only");
     set(key, value);
   };
   const { el, abort } = mount();
@@ -179,30 +174,12 @@ test("a chat artifact switches views and clears the grid without writing host co
   try {
     await plugin.render({ model, el, signal: abort.signal, experimental });
     const api = await liveApi(el);
-    const controls = el.querySelector(".ag-artifact-controls");
-    const toggle = controls.querySelector("button[aria-pressed]");
+    const container = el.querySelector(".ag-grid-container");
+    assert.deepEqual([...container.children].map((child) => child.className), ["ag-grid-filter-bar", "ag-table-chart-body"]);
     const chart = el.querySelector(".ag-table-chart-chart");
     await settle(150);
     assert.equal(chart.style.visibility, "visible");
-    assert.equal(toggle.getAttribute("aria-pressed"), "true");
     assert.ok(api.getChartModels()[0]);
-    toggle.click();
-    assert.equal(chart.style.visibility, "hidden");
-    assert.equal(toggle.getAttribute("aria-pressed"), "false");
-
-    api.applyColumnState({ state: [{ colId: "tvl", sort: "desc" }] });
-    api.setFilterModel({ name: { filterType: "set", values: ["a"] } });
-    await settle(50);
-    assert.equal(api.getDisplayedRowCount(), 1);
-    [...controls.querySelectorAll("button")].find((button) => button.textContent === "Clear filters and sort").click();
-    await settle(50);
-    assert.equal(api.getDisplayedRowCount(), 2);
-    assert.ok(api.getColumnState().every((column) => !column.sort));
-
-    toggle.click();
-    assert.equal(chart.style.visibility, "visible");
-    assert.equal(toggle.getAttribute("aria-pressed"), "true");
-    assert.deepEqual(configured, []);
   } finally {
     abort.abort();
     await settle(100);

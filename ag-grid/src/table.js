@@ -6,9 +6,6 @@ import { ColumnSetupPanel, SETUP_PANEL, savedSetup, withColumnSetup } from "./co
 import { FormulasPanel, formulaColumnDefs, formulaColumnsOf, savedFormulas } from "./formulas.js";
 import { queryEndpoint } from "./requests.js";
 import {
-  ACTION_AUTOSIZE,
-  ACTION_CLEAR_FILTERS,
-  ACTION_RESET_COLUMNS,
   applyPresetState,
   applyTheme,
   attachCardActions,
@@ -35,7 +32,6 @@ import {
   rowIdGetter,
   rowIdOf,
   rowsOf,
-  runGridAction,
   setLicense,
   sizeColumnsToContent,
   withExpressions,
@@ -362,8 +358,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   body.append(gridEl, chartEl);
 
   const chartsOn = table.enableCharts !== false;
-  const capabilities = model.get("capabilities");
-  const frameControls = Array.isArray(capabilities) && !capabilities.includes("core:ui:button");
   container.appendChild(body);
   el.appendChild(container);
 
@@ -459,8 +453,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
       Promise.resolve(model.save_changes()).catch(() => {});
     } catch {}
   };
-  const chartFirst = (frameControls ? saved.chartView?.open : undefined) ?? chartSetting() ?? table.chartView?.enabled === true;
-  let chartButton = null;
+  const chartFirst = chartSetting() ?? table.chartView?.enabled === true;
   const chartView = chartsOn
     ? createChartView({
         api,
@@ -470,7 +463,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
         saved: { ...(saved.chartView ?? {}), open: chartFirst },
         mode: theme.mode === "dark" ? "dark" : "light",
         onChange: (value) => {
-          chartButton?.setAttribute("aria-pressed", String(value.open));
           tracker.state.chartView = value;
           tracker.persist();
         },
@@ -478,27 +470,17 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
         onProblem: (text) => notify("warning", text),
       })
     : null;
-  const showChart = (on) => {
-    if (on === (chartView?.isOpen ?? false)) return true;
-    if (!on) {
-      chartView.close();
-      return true;
-    }
+  if (chartView && chartFirst && chartSetting() === undefined) setChartSetting(true);
+  const onChartSetting = () => {
+    const on = chartSetting() === true;
+    if (on === (chartView?.isOpen ?? false)) return;
+    if (!on) return chartView.close();
     if (!chartView) notify("info", "Charts are off for this widget.");
     else if (!canChart(api, table.chartView ?? {})) notify("info", "No series data to chart: the table has no number column.");
-    else {
-      chartView.open();
-      return true;
-    }
-    return false;
+    else return chartView.open();
+    setChartSetting(false);
   };
-  const onChartSetting = () => {
-    if (!showChart(chartSetting() === true)) setChartSetting(false);
-  };
-  if (!frameControls) {
-    if (chartView && chartFirst && chartSetting() === undefined) setChartSetting(true);
-    model.on("change:config", onChartSetting);
-  }
+  model.on("change:config", onChartSetting);
 
   const downloadChart = async () => {
     let chartIds = [];
@@ -552,60 +534,20 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     if (data !== undefined && data !== null) apply(normalizeData(data, defOf(), transposedChoice, formulas));
   };
 
-  const runTableAction = (id) => {
-    if (api.isDestroyed()) return;
-    if (id === ACTION_DOWNLOAD_CHART) {
+  const onAction = (event) => {
+    if (event?.kind !== "workspace-event" || event.name !== "action" || api.isDestroyed()) return;
+    if (event.id === ACTION_DOWNLOAD_CHART) {
       downloadChart().catch((error) => notify("warning", `The chart was not downloaded: ${error?.message ?? error}`));
-    } else if (id === ACTION_TRANSPOSE) {
+    } else if (event.id === ACTION_TRANSPOSE) {
       setTransposed(!(transposedChoice ?? table.transpose === true));
-    } else if (id === ACTION_ADD_CHART) {
+    } else if (event.id === ACTION_ADD_CHART) {
       addChartWidget().catch((error) => notify("warning", `The chart was not added: ${error?.message ?? error}`));
-    } else if (id === ACTION_REVERSE_COLUMNS) {
+    } else if (event.id === ACTION_REVERSE_COLUMNS) {
       const order = api.getAllGridColumns().map((c) => c.getColId());
       api.applyColumnState({ state: order.reverse().map((colId) => ({ colId })), applyOrder: true });
     }
   };
-  const onAction = (event) => {
-    if (event?.kind === "workspace-event" && event.name === "action") runTableAction(event.id);
-  };
   model.on("msg:custom", onAction);
-
-  if (frameControls) {
-    const controls = document.createElement("div");
-    controls.className = "ag-artifact-controls";
-    const button = (label, act) => {
-      const control = document.createElement("button");
-      control.type = "button";
-      control.textContent = label;
-      control.addEventListener("click", act);
-      return control;
-    };
-    if (chartView) {
-      chartButton = button("Chart", () => showChart(!chartView.isOpen));
-      chartButton.setAttribute("aria-pressed", String(chartView.isOpen));
-      controls.append(chartButton);
-    }
-    const menu = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.textContent = "Grid actions";
-    const choices = document.createElement("div");
-    [
-      ["Autosize columns", () => runGridAction(api, ACTION_AUTOSIZE)],
-      ["Clear filters and sort", () => runGridAction(api, ACTION_CLEAR_FILTERS)],
-      ["Reset columns", () => runGridAction(api, ACTION_RESET_COLUMNS)],
-      ["Transpose", () => runTableAction(ACTION_TRANSPOSE)],
-      ["Reverse column order", () => runTableAction(ACTION_REVERSE_COLUMNS)],
-    ].forEach(([label, act]) => {
-      choices.append(button(label, () => {
-        act();
-        menu.open = false;
-        summary.focus();
-      }));
-    });
-    menu.append(summary, choices);
-    controls.append(menu);
-    container.prepend(controls);
-  }
 
   const flash = (changes, deltas) => {
     if (!changes.size) return;

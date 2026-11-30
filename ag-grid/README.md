@@ -507,13 +507,11 @@ against the query's own and the values bound as parameters.
 The `table` widget is also an agent component: the AI agent shows rows in the chat with
 `columnDefs` and `rowData` (at most 1,000 rows), and the user can add the card to a dashboard.
 With `chartView: { "enabled": true, "chartType": "line" }` and `chartDataType` on its columns, the
-card opens as a chart of its rows. The artifact's **Chart** button switches between the table and chart.
-**Grid actions** offers autosize, clear filters and sort, reset columns, transpose and reverse column order.
-The artifact works with the rows supplied by the agent. Registered Workspace connections are available
-to dashboard widgets through their widget definition.
+artifact opens as a chart of the supplied rows. On a dashboard, Workspace provides the card's
+**Chart** switch and menu actions. Registered Workspace connections are available to dashboard widgets.
 The plugin's skill, `skills/ag-grid-widgets.md`, tells the agent when each widget fits, how to
-show rows or a chart of them in the chat (`chartView` with `chartDataType` on the columns), and how
-to write `widgets.json` for each widget type.
+show rows or a chart of them in the chat (`chartView` with `chartDataType` on the columns), and
+which definition options each widget supports.
 
 ## Model traits
 
