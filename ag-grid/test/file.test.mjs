@@ -117,3 +117,22 @@ test("the AI agent gets every row of the file through copilotRows, not a sample"
   }
   assert.deepEqual(exposed.copilotRows(), [], "no rows once the card is gone");
 });
+
+test("a slow read that ends after a newer one does not replace it", async () => {
+  const bytes = await workbook();
+  const model = makeModel({ data: { file: { name: "book.xlsx", base64: base64(bytes) } } });
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  const rendering = plugin.render({ model, el, signal: abort.signal, experimental });
+  model.push("data", { csv: "symbol,price\nIBM,101.5\n" });
+  await rendering;
+  await settle(300);
+  try {
+    const api = await liveApi(el);
+    assert.deepEqual(api.getColumns().map((c) => c.getColId()), ["symbol", "price"], "the newer CSV stays");
+    assert.equal(el.querySelector(".ag-file-name").textContent, "data.csv");
+  } finally {
+    abort.abort();
+    await settle(50);
+  }
+});

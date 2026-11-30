@@ -48,3 +48,10 @@ test("a query is filled from the card's values, then the defaults", () => {
 test("saved values are kept for defined parameters only", () => {
   assert.deepEqual(savedSqlValues({ desk: "Rates", other: 1, regions: ["EU"] }, defs), { desk: "Rates", regions: ["EU"] });
 });
+
+test("a negative number is in parentheses, so a minus sign before it cannot start a comment", () => {
+  assert.deepEqual(sqlLiteral({ type: "number", label: "Delta" }, -5), { literal: "(-5)" });
+  assert.deepEqual(sqlLiteral({ type: "number", label: "Delta" }, 5), { literal: "5" });
+  const { sql } = substitute("SELECT * FROM trades WHERE price -{{delta}} > 0 AND desk = 'FX'", [{ name: "delta", type: "number", label: "Delta" }], { delta: -5 });
+  assert.equal(sql, "SELECT * FROM trades WHERE price -(-5) > 0 AND desk = 'FX'");
+});

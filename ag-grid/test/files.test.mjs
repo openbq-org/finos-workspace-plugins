@@ -52,3 +52,12 @@ test("an .xlsx workbook: sheets, shared and inline strings, formula values, date
   await assert.rejects(readFile({ name: "old.xls", bytes }), /saved as .xlsx/);
   await assert.rejects(readFile({ name: "x.xlsx", bytes: new Uint8Array([1, 2, 3]) }), /not an .xlsx/);
 });
+
+test("a large file reads without overflowing the call stack, and a one-column file keeps its column", () => {
+  const grid = [["id", "desk"], ...Array.from({ length: 250_000 }, (_, i) => [i, "FX"])];
+  const read = rowsFromGrid(grid);
+  assert.deepEqual(read.columns, ["id", "desk"]);
+  assert.equal(read.rows.length, 200_000);
+  assert.equal(read.truncated, true);
+  assert.deepEqual(rowsFromGrid(parseDelimited("symbol\nAAPL\nMSFT\n")), { columns: ["symbol"], rows: [{ symbol: "AAPL" }, { symbol: "MSFT" }], truncated: false });
+});

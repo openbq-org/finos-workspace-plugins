@@ -91,15 +91,29 @@ def _ordered_passes(value: object, op: str, low: object, high: object) -> bool:
         return value is not None
     if value is None or low is None:
         return False
-    return {
-        "equals": value == low,
-        "notEqual": value != low,
-        "lessThan": value < low,
-        "lessThanOrEqual": value <= low,
-        "greaterThan": value > low,
-        "greaterThanOrEqual": value >= low,
-        "inRange": high is not None and low <= value <= high,
-    }.get(op, True)
+    # Only the requested comparison runs, so one that cannot apply never raises for the others.
+    compare = {
+        "equals": lambda: value == low,
+        "notEqual": lambda: value != low,
+        "lessThan": lambda: value < low,
+        "lessThanOrEqual": lambda: value <= low,
+        "greaterThan": lambda: value > low,
+        "greaterThanOrEqual": lambda: value >= low,
+        "inRange": lambda: high is not None and low <= value <= high,
+    }.get(op)
+    return True if compare is None else compare()
+
+
+def _number(value: object, field: str) -> float | None:
+    """A number filter's value as a number: a number, or text that reads as one (a REST query string)."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        raise RequestError(f"The number filter on {field} needs a number.")
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise RequestError(f"The number filter on {field} needs a number.") from None
 
 
 def _day(text: object) -> str | None:
@@ -113,7 +127,9 @@ def _condition_passes(row: dict, field: str, model: dict) -> bool:
     if kind == "text":
         return _text_passes(value, op, model.get("filter"))
     if kind == "number":
-        return _ordered_passes(value, op, model.get("filter"), model.get("filterTo"))
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            raise RequestError(f"{field} is not a number column, so it takes no number filter.")
+        return _ordered_passes(value, op, _number(model.get("filter"), field), _number(model.get("filterTo"), field))
     if kind == "date":
         return _ordered_passes(_day(value), op, _day(model.get("dateFrom")), _day(model.get("dateTo")))
     if kind == "set" and isinstance(model.get("values"), list):
@@ -230,7 +246,10 @@ def ssrm(state: dict) -> dict:
         if (column.get("aggFunc") or "sum") not in AGGREGATES:
             raise RequestError(f"The aggregation {column.get('aggFunc')!r} is not supported.")
 
-    rows = [r for r in TRADES if passes(r, state.get("filterModel") or {})]
+    filter_model = state.get("filterModel") or {}
+    if not isinstance(filter_model, dict):
+        raise RequestError("The filterModel is not an object.")
+    rows = [r for r in TRADES if passes(r, filter_model)]
     rows = [r for r in rows if all(str(r.get(levels[i])) == str(key) for i, key in enumerate(keys[: len(levels)]))]
     here = levels[len(keys)] if len(keys) < len(levels) else None
 
