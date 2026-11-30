@@ -37,14 +37,18 @@ export function headersOf(row) {
 }
 
 /**
- * Rows from a grid of cells: the header is the first row with more than one value, rows with no
- * value are dropped, and so are columns with no value at all.
+ * Rows from a grid of cells: the header is the first row with more than one value (or, in a table
+ * of one column, the first row with a value), rows with no value are dropped, and so are columns
+ * with no value at all.
  */
 export function rowsFromGrid(grid) {
   const filled = (row) => row.filter((v) => v !== null && v !== undefined && v !== "").length;
-  const headerAt = grid.findIndex((row) => filled(row) > 1);
+  let headerAt = grid.findIndex((row) => filled(row) > 1);
+  if (headerAt < 0) headerAt = grid.findIndex((row) => filled(row) > 0);
   if (headerAt < 0) return { columns: [], rows: [] };
-  const width = Math.max(...grid.slice(headerAt).map((row) => row.length));
+  // A loop, not Math.max(...rows): spreading a large file's rows overflows the call stack.
+  let width = 0;
+  for (let i = headerAt; i < grid.length; i += 1) width = Math.max(width, grid[i].length);
   const header = headersOf(Array.from({ length: width }, (_, i) => grid[headerAt][i]));
   const body = grid.slice(headerAt + 1).filter((row) => filled(row) > 0);
   const used = header.map((_, i) => body.some((row) => row[i] !== null && row[i] !== undefined && row[i] !== ""));

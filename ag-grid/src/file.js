@@ -118,13 +118,18 @@ export default {
       status.textContent = text;
     };
 
+    // Each read takes a number; a slow read that ends after a newer one started is dropped, so a
+    // large workbook still parsing cannot replace the file the user has since opened.
+    let reads = 0;
     const show = async (file, origin) => {
+      const ticket = ++reads;
       source = { file, origin };
       connectedRows = false;
       say("Reading…");
       try {
         const definition = model.get("definition") || {};
         const read = await readFile(file, { sheet: tracker.state.sheet ?? definition.sheet, dataKey: definition.dataKey, readParquet });
+        if (ticket !== reads || signal.aborted) return;
         current = { ...read, name: file.name };
         name.textContent = origin === "computer" ? `${file.name} (from this computer, not saved)` : file.name;
         sheetPicker.replaceChildren(...read.sheets.map((sheet) => {
@@ -138,6 +143,7 @@ export default {
         rows.setRows(read.rows);
         say(`${read.rows.length.toLocaleString("en")} ${read.rows.length === 1 ? "row" : "rows"}${read.truncated ? " (the first; the file has more)" : ""}`);
       } catch (error) {
+        if (ticket !== reads || signal.aborted) return;
         current = null;
         rows.setRows([]);
         say(error instanceof Error ? error.message : String(error));
@@ -150,6 +156,7 @@ export default {
       const file = fileOfAnswer(data);
       if (file) return show(file, "endpoint");
       const records = rowsOf(data);
+      reads += 1;
       source = null;
       connectedRows = true;
       current = { columns: [...new Set(records.flatMap((r) => Object.keys(r ?? {})))], rows: records, sheets: [], name: "" };

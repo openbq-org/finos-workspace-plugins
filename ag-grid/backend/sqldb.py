@@ -93,12 +93,29 @@ NUMBER_FILTERS = {
 TEXT_FILTERS = {
     "equals": ("= ?", "{}"),
     "notEqual": ("<> ?", "{}"),
-    "contains": ("LIKE ?", "%{}%"),
-    "notContains": ("NOT LIKE ?", "%{}%"),
-    "startsWith": ("LIKE ?", "{}%"),
-    "endsWith": ("LIKE ?", "%{}"),
+    "contains": ("LIKE ? ESCAPE '\\'", "%{}%"),
+    "notContains": ("NOT LIKE ? ESCAPE '\\'", "%{}%"),
+    "startsWith": ("LIKE ? ESCAPE '\\'", "{}%"),
+    "endsWith": ("LIKE ? ESCAPE '\\'", "%{}"),
 }
 MAX_PAGE = 5_000
+
+
+def like_text(value: object) -> str:
+    """A value matched literally inside a LIKE pattern: its %, _ and the escape character escaped."""
+    return str(value).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def row_number(state: dict, key: str, default: int) -> int:
+    value = state.get(key)
+    if value is None or value == "":
+        return default
+    try:
+        if isinstance(value, bool):
+            raise ValueError
+        return int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        raise QueryError(f"{key} must be a number.") from None
 
 
 def quoted(name: str) -> str:
@@ -124,7 +141,8 @@ def condition(column: str, model: dict, args: list) -> str:
         return f"{target} {NUMBER_FILTERS[op]}"
     if kind == "text" and op in TEXT_FILTERS:
         sql, pattern = TEXT_FILTERS[op]
-        args.append(pattern.format(str(model.get("filter", "")).replace("%", "").replace("_", "")))
+        text = str(model.get("filter", ""))
+        args.append(pattern.format(like_text(text)) if "LIKE" in sql else text)
         return f"{target} {sql}"
     raise QueryError(f"The filter {kind} {op} is not supported here.")
 
@@ -138,7 +156,16 @@ def page(sql: str, state: dict) -> dict:
         raise QueryError(f"The query is longer than {MAX_SQL} characters.")
     if state.get("rowGroupCols") or state.get("pivotMode"):
         raise QueryError("This example pages, sorts and filters a query; it does not group or pivot it.")
-    inner = sql.strip().rstrip(";")
+    # The query ends on a line of its own, so a trailing `-- comment` cannot swallow the `)` around it.
+    inner = sql.strip().rstrip(";") + "\n"
+    filter_model = state.get("filterModel") or {}
+    sort_model = state.get("sortModel") or []
+    if not isinstance(filter_model, dict):
+        raise QueryError("filterModel must be an object.")
+    if not isinstance(sort_model, list) or not all(isinstance(item, dict) for item in sort_model):
+        raise QueryError("sortModel must be a list of objects.")
+    start = max(0, row_number(state, "startRow", 0))
+    end = min(start + MAX_PAGE, max(start, row_number(state, "endRow", start + 100)))
     deadline = time.monotonic() + TIMEOUT_SECONDS
     DATABASE.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
     DATABASE.set_authorizer(authorize)
@@ -146,19 +173,17 @@ def page(sql: str, state: dict) -> dict:
         columns = [d[0] for d in DATABASE.execute(f"SELECT * FROM ({inner}) LIMIT 0").description or []]
         args: list = []
         where = []
-        for column, model in (state.get("filterModel") or {}).items():
+        for column, model in filter_model.items():
             if column not in columns or not isinstance(model, dict):
                 raise QueryError(f"The query has no column {column}.")
             where.append(condition(column, model, args))
         order = []
-        for item in state.get("sortModel") or []:
+        for item in sort_model:
             if item.get("colId") not in columns:
                 raise QueryError(f"The query has no column {item.get('colId')}.")
             order.append(f"{quoted(item['colId'])} {'DESC' if item.get('sort') == 'desc' else 'ASC'}")
         clause = f" WHERE {' AND '.join(where)}" if where else ""
         total = DATABASE.execute(f"SELECT count(*) FROM ({inner}){clause}", args).fetchone()[0]
-        start = max(0, int(state.get("startRow") or 0))
-        end = min(start + MAX_PAGE, max(start, int(state.get("endRow") or start + 100)))
         ordered = f" ORDER BY {', '.join(order)}" if order else ""
         cursor = DATABASE.execute(f"SELECT * FROM ({inner}){clause}{ordered} LIMIT ? OFFSET ?", [*args, end - start, start])
         rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]

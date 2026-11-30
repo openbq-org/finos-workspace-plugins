@@ -52,7 +52,8 @@ export function sqlLiteral(def, value) {
     case "number": {
       const n = typeof value === "number" ? value : Number(String(value ?? "").trim());
       if (String(value ?? "").trim() === "" || !Number.isFinite(n)) return { error: `${def.label} needs a number.` };
-      return { literal: String(n) };
+      // A negative number is in parentheses: after a minus sign, `-{{x}}`, a bare -5 would start a `--` comment.
+      return { literal: n < 0 ? `(${n})` : String(n) };
     }
     case "date": {
       const v = String(value ?? "").trim();

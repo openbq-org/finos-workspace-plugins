@@ -1,3 +1,5 @@
+import math
+
 START = [
     {"id": "P01", "symbol": "AAPL", "quantity": 1200, "price": 227.5},
     {"id": "P02", "symbol": "MSFT", "quantity": 800, "price": 415.2},
@@ -35,7 +37,8 @@ class Book:
             number = float(value)
         except (TypeError, ValueError):
             return
-        if number < 0:
+        # NaN and infinity are refused: one would sit in the shared book and break every answer after it.
+        if not math.isfinite(number) or number < 0:
             return
         row[column] = int(number) if column == "quantity" else round(number, 2)
 
