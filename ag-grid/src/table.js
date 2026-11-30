@@ -2,7 +2,7 @@ import { canChart, createChartView } from "./ag-table-chart/chartView.js";
 import { agTableChartColumnDefs, changeTrackedColumns, transpose, truncationCheck } from "./ag-table-chart/columns.js";
 import { mountFilterBar } from "./filterBar.js";
 import { chartName } from "./names.js";
-import { ColumnSetupPanel, SETUP_PANEL, savedSetup, withColumnSetup } from "./columnSetup.js";
+import { savedSetup, withColumnSetup } from "./columnSetup.js";
 import { FormulasPanel, formulaColumnDefs, formulaColumnsOf, savedFormulas } from "./formulas.js";
 import { queryEndpoint } from "./requests.js";
 import {
@@ -185,7 +185,6 @@ export function chartSettingsOf(model) {
   return { navigator: flag(config.chartNavigator), miniChart: flag(config.chartMiniChart), distinctColors: config.chartDistinctColors === true };
 }
 
-/** The table's side bar: the Columns and Filters panels, then Formulas (unless the definition turns it off) and Column setup. */
 export function sideBarFor(table, extraPanels = []) {
   if (table.enableAdvanced === false) return { sideBar: false };
   const panels = ["columns", FILTERS_TOOL_PANEL, ...extraPanels];
@@ -279,7 +278,7 @@ function element(className, style = {}) {
 export function mountTable({ model, el, signal, experimental, tracker, saved = {} }) {
   el.replaceChildren();
 
-  let columnSetup = savedSetup(saved.columnSetup);
+  const columnSetup = savedSetup(saved.columnSetup);
   const defOf = () => withColumnSetup(model.get("definition") || {}, columnSetup);
   const definition = defOf();
   let transposedChoice = typeof saved.transposed === "boolean" ? saved.transposed : undefined;
@@ -381,30 +380,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     };
   }
 
-  function setupPanel() {
-    return {
-      id: SETUP_PANEL,
-      labelDefault: "Column setup",
-      labelKey: "columnSetup",
-      iconKey: "columns",
-      toolPanel: ColumnSetupPanel,
-      toolPanelParams: {
-        setup: () => columnSetup,
-        columns: () =>
-          baseColumnDefs
-            .filter((d) => d.field && !String(d.colId ?? d.field).startsWith("formula_") && !String(d.field).startsWith("__"))
-            .map((d) => ({ field: d.field, label: d.headerName ?? d.field })),
-        save: (next) => {
-          columnSetup = savedSetup(next);
-          tracker.state.columnSetup = columnSetup;
-          tracker.persist();
-          const data = answered ?? model.get("data");
-          if (data !== undefined && data !== null) apply(normalizeData(data, defOf(), transposedChoice, formulas));
-        },
-      },
-    };
-  }
-
   const own = {
     getRowId: rowIdGetter(idField),
     columnDefs: [],
@@ -413,7 +388,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     enableCharts: chartsOn,
     tooltipShowMode: "standard",
     ...(activeRules.length ? { rowClassRules: { "ag-table-chart-row-active": (params) => isActiveRow(activeRules, params.data, currentParams) } } : {}),
-    ...sideBarFor(table, [...(formulasOn ? [formulasPanel()] : []), setupPanel()]),
+    ...sideBarFor(table, formulasOn ? [formulasPanel()] : []),
   };
   context.isTruncated = truncationCheck(gridEl);
   const api = createGrid(gridEl, gridOptionsFor({ model, gridOptions: currentGridOptions, ...own }));
@@ -610,7 +585,10 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     setRows(next.rowData, next.transposed);
     if (!gridRestored && hasData && (api.getColumns() || []).length) {
       gridRestored = true;
-      if (saved.grid) restoreGridState(api, saved.grid);
+      if (saved.grid?.sideBar?.openToolPanel === "column-setup") {
+        const sideBar = { ...saved.grid.sideBar, openToolPanel: "columns" };
+        restoreGridState(api, { ...saved.grid, sideBar });
+      } else if (saved.grid) restoreGridState(api, saved.grid);
       else {
         const preset = presetStateOf(next.table);
         if (!preset?.columnSizing) sizeColumnsToContent(api);

@@ -316,7 +316,7 @@ test("the Filters tool panel is AG Grid 34's, and AG Grid's own Advanced Filter 
   const plain = await render({ data: { columnDefs, rowData: rows } });
   try {
     const api = await liveApi(plain.el);
-    assert.deepEqual(api.getGridOption("sideBar").toolPanels.map((p) => p.id ?? p), ["columns", "filters-new", "formulas", "column-setup"]);
+    assert.deepEqual(api.getGridOption("sideBar").toolPanels.map((p) => p.id ?? p), ["columns", "filters-new", "formulas"]);
     assert.equal(api.getGridOption("enableFilterHandlers"), true);
     assert.notEqual(api.getGridOption("enableAdvancedFilter"), true);
   } finally {
@@ -331,7 +331,7 @@ test("the Filters tool panel is AG Grid 34's, and AG Grid's own Advanced Filter 
   try {
     const api = await liveApi(el);
     assert.equal(api.getGridOption("enableAdvancedFilter"), true);
-    assert.deepEqual(api.getGridOption("sideBar").toolPanels.map((p) => p.id ?? p), ["columns", "formulas", "column-setup"]);
+    assert.deepEqual(api.getGridOption("sideBar").toolPanels.map((p) => p.id ?? p), ["columns", "formulas"]);
     assert.ok(el.querySelector(".ag-advanced-filter"), "AG Grid's expression bar shows above the grid");
     api.setAdvancedFilterModel(advanced);
     await settle();

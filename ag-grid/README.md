@@ -24,8 +24,8 @@ package serves FINOS Workspace and BQ Workspace.
   (`enableFilterHandlers: true`, which the panel requires). Cells can be selected
   as ranges, and the status bar shows the row count and the aggregation of the selected cells.
   Integrated charts are on: a selected range is charted from the context menu.
-- **Grouping, aggregation and pivot.** Every column can be a row group, a value or a pivot, from
-  the Columns panel or the row group and pivot panels above the grid. The table and streaming
+- **Grouping, aggregation and pivot.** Open **Columns** and turn on **Pivot Mode** to use the
+  native row groups, values and column labels. The table and streaming
   widgets group in the browser. The server-side widget sends the grouping to the backend. The
   infinite widget has no grouping, because AG Grid's infinite row model does not group.
 - **The backend's grid options.** An answer's `gridOptions` are passed to AG Grid as they are, and
@@ -112,12 +112,8 @@ package serves FINOS Workspace and BQ Workspace.
   with raw values. The server-side and infinite widgets export the rows loaded so far, as CSV or
   Excel.
 
-## Column setup, names and the export switch
+## Widget names and the export switch
 
-- **Column setup.** The side bar's **Column setup** panel (table, streaming and file widgets) lets
-  a user set each column's header, format, decimal places, prefix and suffix, green and red, chart
-  role and whether it is hidden. The settings are saved with the card and laid over the widget's
-  `columnsDefs`; **Reset** returns to the widget's own.
 - **Names.** A widget the plugin adds gets a name from what it holds: a chart from its series and
   category (*Revenue and Cost by Quarter*), a file copy from its file and sheet, a SQL copy from
   the table its query reads (*trades query*).
