@@ -103,8 +103,8 @@ for (const folder of folders) {
     if (!/push:\n\s+branches: \[main\]\n/.test(workflow)) fail(4, "the workflow does not run on pushes to main");
     if (workflow.split(paths).length !== 3) fail(4, `push and pull_request do not both list ${paths}`);
     if (!/\npermissions:\n\s+contents: read\n/.test(workflow)) fail(4, "the workflow does not set permissions: contents: read");
-    if (!new RegExp(`\\n  ${folder}:\\n`).test(workflow)) fail(4, `the workflow has no job "${folder}"`);
-    if (!new RegExp(`working-directory: ${folder}\\n`).test(workflow)) fail(4, `the job does not run in ${folder}/`);
+    if (!workflow.includes(`\n  ${folder}:\n`)) fail(4, `the workflow has no job "${folder}"`);
+    if (!workflow.includes(`working-directory: ${folder}\n`)) fail(4, `the job does not run in ${folder}/`);
     if (!workflow.includes(`node-version: ${nodeVersion}\n`)) fail(4, `the job does not use Node ${nodeVersion} (.nvmrc)`);
     const steps = [...workflow.matchAll(/- run: (.+)\n/g)].map(([, step]) => step.trim());
     for (const step of STEPS) if (!steps.includes(step)) fail(4, `the job does not run "${step}"`);

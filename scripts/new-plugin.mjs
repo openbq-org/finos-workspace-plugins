@@ -7,7 +7,7 @@
 // npm install to write package-lock.json, then checks the folder with check-plugins.mjs.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -63,10 +63,10 @@ const fill = (text) =>
 const target = join(root, id);
 cpSync(join(root, "template"), target, { recursive: true, filter: (source) => !source.endsWith("workflow.yml") && !source.includes("node_modules") && !source.includes(`${"/"}dist`) });
 function fillAll(directory) {
-  for (const entry of readdirSync(directory)) {
-    const path = join(directory, entry);
-    if (statSync(path).isDirectory()) fillAll(path);
-    else if (/\.(json|mjs|js|css|md)$/.test(entry)) writeFileSync(path, fill(readFileSync(path, "utf8")));
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) fillAll(path);
+    else if (entry.isFile() && /\.(json|mjs|js|css|md)$/.test(entry.name)) writeFileSync(path, fill(readFileSync(path, "utf8")));
   }
 }
 fillAll(target);
