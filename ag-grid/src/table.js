@@ -40,7 +40,6 @@ import {
 export const CHANGE_FLASH_MS = 1500;
 export const ACTION_DOWNLOAD_CHART = "download-chart";
 export const ACTION_TRANSPOSE = "transpose";
-export const ACTION_REVERSE_COLUMNS = "reverse-columns";
 export const ACTION_ADD_CHART = "add-chart-widget";
 export const MAX_CHART_WIDGET_ROWS = 1000;
 
@@ -542,9 +541,6 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
       setTransposed(!(transposedChoice ?? table.transpose === true));
     } else if (event.id === ACTION_ADD_CHART) {
       addChartWidget().catch((error) => notify("warning", `The chart was not added: ${error?.message ?? error}`));
-    } else if (event.id === ACTION_REVERSE_COLUMNS) {
-      const order = api.getAllGridColumns().map((c) => c.getColId());
-      api.applyColumnState({ state: order.reverse().map((colId) => ({ colId })), applyOrder: true });
     }
   };
   model.on("msg:custom", onAction);

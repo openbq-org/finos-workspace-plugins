@@ -481,13 +481,13 @@ test("the card's settings set decimals, large numbers, the status bar and pages"
   }
 });
 
-test("the card's menu transposes the table and keeps it, reverses the columns and resets them", async () => {
+test("the card's menu resets column order and saves the transposed view", async () => {
   const data = [{ name: "A", x: 1, y: 2 }, { name: "B", x: 3, y: 4 }];
   const { model, el, abort } = await render({ data, definition: { columnsDefs: [{ field: "name" }, { field: "x" }, { field: "y" }] } });
   const action = (id) => model.emit("msg:custom", { kind: "workspace-event", name: "action", id });
   try {
     let api = await liveApi(el);
-    action("reverse-columns");
+    api.applyColumnState({ state: [{ colId: "y" }, { colId: "x" }, { colId: "name" }], applyOrder: true });
     await settle();
     assert.deepEqual(api.getAllGridColumns().map((c) => c.getColId()), ["y", "x", "name"]);
     action("reset-columns");

@@ -146,7 +146,7 @@
                 },
                 "transpose": {
                   "type": "boolean",
-                  "description": "Opens the table transposed: one row per column and one column per row, headed by the first column's values. The card's Transpose rows and columns item switches it."
+                  "description": "Opens the table transposed: one row per column and one column per row, headed by the first column's values. The card's Transpose item switches it."
                 },
                 "enableAdvanced": {
                   "type": "boolean",
@@ -2021,14 +2021,8 @@
           },
           {
             "id": "transpose",
-            "label": "Transpose rows and columns",
+            "label": "Transpose",
             "icon": "assets/transpose.svg",
-            "placement": "menu"
-          },
-          {
-            "id": "reverse-columns",
-            "label": "Reverse column order",
-            "icon": "assets/reverse.svg",
             "placement": "menu"
           },
           {
@@ -3249,7 +3243,7 @@
                 },
                 "transpose": {
                   "type": "boolean",
-                  "description": "Opens the table transposed: one row per column and one column per row, headed by the first column's values. The card's Transpose rows and columns item switches it."
+                  "description": "Opens the table transposed: one row per column and one column per row, headed by the first column's values. The card's Transpose item switches it."
                 },
                 "enableAdvanced": {
                   "type": "boolean",
@@ -5007,14 +5001,8 @@
           },
           {
             "id": "transpose",
-            "label": "Transpose rows and columns",
+            "label": "Transpose",
             "icon": "assets/transpose.svg",
-            "placement": "menu"
-          },
-          {
-            "id": "reverse-columns",
-            "label": "Reverse column order",
-            "icon": "assets/reverse.svg",
             "placement": "menu"
           }
         ]
@@ -5046,7 +5034,7 @@
                 },
                 "transpose": {
                   "type": "boolean",
-                  "description": "Opens the table transposed: one row per column and one column per row, headed by the first column's values. The card's Transpose rows and columns item switches it."
+                  "description": "Opens the table transposed: one row per column and one column per row, headed by the first column's values. The card's Transpose item switches it."
                 },
                 "enableAdvanced": {
                   "type": "boolean",
@@ -6787,14 +6775,8 @@
           },
           {
             "id": "transpose",
-            "label": "Transpose rows and columns",
+            "label": "Transpose",
             "icon": "assets/transpose.svg",
-            "placement": "menu"
-          },
-          {
-            "id": "reverse-columns",
-            "label": "Reverse column order",
-            "icon": "assets/reverse.svg",
             "placement": "menu"
           },
           {

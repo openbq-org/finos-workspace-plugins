@@ -67,8 +67,8 @@ package serves FINOS Workspace and BQ Workspace.
   The card's options menu has **Autosize columns**, which sizes every column to its content,
   **Clear filters and sort**, and **Reset columns**, which puts the columns back as the column
   definitions have them (order, widths, visibility, pinning and grouping) and keeps the filters.
-  The table and streaming widgets add **Transpose rows and columns**, saved with the card, and
-  **Reverse column order**. The table widget adds **Add chart as a widget**, which puts the chart
+  The table, streaming and file widgets add **Transpose**, saved with the card.
+  The table widget adds **Add chart as a widget**, which puts the chart
   view, or else the chart opened last, on the dashboard as a new table widget that opens as that
   chart, with the charted columns of the first 1,000 rows (`core:dashboard:add-widget`). A pivot
   chart goes as its pivot table flattened: one row per group at the deepest level, one column per

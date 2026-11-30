@@ -116,7 +116,7 @@ test("the grid widgets have the card's Chart toggle and menu items, and the SQL 
     }
   }
   assert.deepEqual(widgets.find((w) => w.id === "file").actions.map((a) => a.id), [
-    "chart", "open-file", "autosize", "clear-filters", "reset-columns", "transpose", "reverse-columns", "add-file-table",
+    "chart", "open-file", "autosize", "clear-filters", "reset-columns", "transpose", "add-file-table",
   ]);
   for (const id of ["table", "ssrm", "infinite", "streaming"]) {
     assert.deepEqual(widgets.find((w) => w.id === id).actions.map((a) => [a.id, a.placement, a.toggles ?? null]), [
@@ -125,7 +125,7 @@ test("the grid widgets have the card's Chart toggle and menu items, and the SQL 
       ["autosize", "menu", null],
       ["clear-filters", "menu", null],
       ["reset-columns", "menu", null],
-      ...(["table", "streaming"].includes(id) ? [["transpose", "menu", null], ["reverse-columns", "menu", null]] : []),
+      ...(["table", "streaming"].includes(id) ? [["transpose", "menu", null]] : []),
       ...(id === "table" ? [["add-chart-widget", "menu", null]] : []),
     ]);
   }
