@@ -82,23 +82,23 @@ async function openDatabase(readAsset) {
   const [wasm, worker, ...extensions] = await Promise.all(
     [WASM_ASSET, WORKER_ASSET, ...EXTENSIONS.map(extensionAsset)].map(readAsset),
   );
-  const urls = [];
-  const blobUrl = (bytes, type) => {
-    const url = URL.createObjectURL(new Blob([bytes], { type }));
-    urls.push(url);
-    return url;
-  };
+  const blobUrl = (bytes, type) => URL.createObjectURL(new Blob([bytes], { type }));
   const wasmUrl = blobUrl(wasm, "application/wasm");
+  const scriptUrl = blobUrl(worker, "text/javascript");
+  const extensionBlobs = extensions.map((bytes) => blobUrl(bytes, "application/wasm"));
   const extensionUrls = Object.fromEntries(
-    EXTENSIONS.map((name, i) => [name, `${blobUrl(extensions[i], "application/wasm")}#/${name}.duckdb_extension.wasm`]),
+    EXTENSIONS.map((name, i) => [name, `${extensionBlobs[i]}#/${name}.duckdb_extension.wasm`]),
   );
-  const workerUrl = blobUrl(bootstrap(blobUrl(worker, "text/javascript"), extensionUrls), "text/javascript");
+  const workerUrl = blobUrl(bootstrap(scriptUrl, extensionUrls), "text/javascript");
   try {
     const db = new AsyncDuckDB(new VoidLogger(), new Worker(workerUrl));
     await db.instantiate(wasmUrl);
     await db.open({});
     return { db, connection: await db.connect() };
+  } catch (error) {
+    for (const url of extensionBlobs) URL.revokeObjectURL(url);
+    throw error;
   } finally {
-    for (const url of urls) URL.revokeObjectURL(url);
+    for (const url of [wasmUrl, scriptUrl, workerUrl]) URL.revokeObjectURL(url);
   }
 }
