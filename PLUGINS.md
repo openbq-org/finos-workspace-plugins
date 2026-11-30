@@ -10,7 +10,7 @@ pull request. Its messages name the rule numbers below.
 Start every plugin from the template:
 
 ```bash
-node scripts/new-plugin.mjs <id> --name "<Name>" --type <widget type> --description "<one sentence>"
+node scripts/new-plugin.mjs <id> --name "<Name>" --type <widget type> --description "<one sentence>" [--publisher <github login>]
 cd <id> && npm test && npm run build && npm run verify
 ```
 

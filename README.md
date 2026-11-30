@@ -17,7 +17,7 @@ Every plugin follows the same [plugin rules](PLUGINS.md). Start a new one from t
 writes the folder, its CI workflow and its row in the table above:
 
 ```bash
-node scripts/new-plugin.mjs <id> --name "<Name>" --type <widget type> --description "<one sentence>"
+node scripts/new-plugin.mjs <id> --name "<Name>" --type <widget type> --description "<one sentence>" [--publisher <github login>]
 ```
 
 Use the Node version in [`.nvmrc`](.nvmrc), the one CI uses (`nvm use` or `fnm use`).
