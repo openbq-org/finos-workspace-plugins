@@ -1,5 +1,5 @@
 import { mountFilterBar } from "./filterBar.js";
-import { hasRowIds } from "./ssrm.js";
+import { hasRowIds, watchRowParams, withGroupedParamColumns } from "./ssrm.js";
 import {
   applyTheme,
   attachCardActions,
@@ -22,6 +22,7 @@ import {
   setLicense,
   sortModelOf,
   withoutFilterPanels,
+  writeGroupedParam,
 } from "./grid.js";
 import { createParamRequests, queryEndpoint } from "./requests.js";
 import { attachGridEvents } from "./gridEvents.js";
@@ -216,6 +217,7 @@ export default {
     let detach = () => {};
     let detachActions = () => {};
     let detachGridEvents = () => {};
+    let detachParams = () => {};
     let filterBar = null;
     let gridOptions = {};
 
@@ -227,10 +229,23 @@ export default {
       const object = data && typeof data === "object" && !Array.isArray(data) ? data : {};
       if (first.error && !Array.isArray(object.columnDefs)) return say(first.error);
       gridOptions = object.gridOptions && typeof object.gridOptions === "object" ? object.gridOptions : {};
-      const columnDefs = normalizeData(Array.isArray(object.columnDefs) ? { columnDefs: object.columnDefs, rowData: first.rows ?? [], gridOptions } : first.rows, definition).columnDefs;
+      const rawColumns = Array.isArray(object.columnDefs);
+      const normalized = normalizeData(rawColumns ? { columnDefs: object.columnDefs, rowData: first.rows ?? [], gridOptions } : first.rows, definition);
+      const columnDefs = rawColumns ? withGroupedParamColumns(normalized.columnDefs, definition.columnsDefs) : normalized.columnDefs;
       const datasource = createDatasource({ model, definition, query: (body) => queryEndpoint(experimental, body), say, signal });
-      const context = { actions: clipboardActions({ experimental, tracker }) };
+      const context = {
+        actions: {
+          ...clipboardActions({ experimental, tracker }),
+          groupBy: (...args) => writeGroupedParam({ model, experimental, tracker }, ...args),
+        },
+      };
       api = createGrid(gridEl, optionsFor({ model, definition, columnDefs, gridOptions: backendOptions(gridOptions), datasource, initialState: saved.grid, context }));
+      const blockParams = new Set(REQUEST_FIELDS.map((field) => paramNameOf(field, definition)));
+      const declared = new Set(Object.keys(model.get("params") || {}));
+      detachParams = watchRowParams(model, () => api.purgeInfiniteCache(), {
+        excluded: blockParams,
+        waitForData: !queriesOf(declared, definition),
+      });
       detach = tracker.attach(api);
       detachActions = attachCardActions(api, model);
       detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
@@ -261,6 +276,7 @@ export default {
       detach();
       detachActions();
       detachGridEvents();
+      detachParams();
       filterBar?.destroy();
       api?.destroy();
       api = null;

@@ -436,6 +436,20 @@ export function visibleRowsText(api) {
   return lines.join("\n");
 }
 
+export function writeGroupedParam({ model, experimental, tracker }, paramName, value, forceUpdate) {
+  const params = model.get("params") || {};
+  if (!Object.hasOwn(params, paramName)) {
+    Promise.resolve(experimental?.invoke?.("core:ui:notify", {
+      level: "warning",
+      text: `${paramName} is not a parameter of this widget.`,
+    })).catch(() => {});
+    return;
+  }
+  model.set("params", { ...params, [paramName]: value });
+  model.save_changes();
+  tracker?.record("cellOnClick", { actionType: "groupBy", paramName, value, forceUpdate });
+}
+
 /**
  * The clipboard actions of a grid's context menu: copy a text, and give the AI agent a prompt
  * (copied, and kept in the widget's Copilot context through the tracker).

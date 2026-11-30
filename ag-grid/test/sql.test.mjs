@@ -233,6 +233,49 @@ test("{{parameters}}: defined in the card, filled in as SQL literals, saved, and
   }
 });
 
+test("SQL result aliases can link a cell's raw value to a declared dashboard parameter", async () => {
+  const sql = 'SELECT desk AS "Desk name", desk_id AS "Desk.id", qty FROM trades';
+  const groupBy = (field, paramName, valueField) => ({
+    field,
+    renderFn: ["cellOnClick"],
+    renderFnParams: { actionType: "groupBy", groupBy: { paramName, valueField } },
+  });
+  const model = makeModel({
+    params: { [SQL_PARAM]: sql, desk_filter: "" },
+    definition: { columnsDefs: [groupBy("Desk name", "desk_filter", "Desk.id"), groupBy("qty", SQL_PARAM)] },
+    data: { columns: ["Desk name", "Desk.id", "qty"], rows: [["Foreign exchange", "FX", 3]] },
+  });
+  const notices = [];
+  const host = { async invoke(name, message) {
+    if (name === "core:ui:notify") notices.push(message.text);
+    return [{}, []];
+  } };
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental: host });
+  try {
+    await settle();
+    const api = await liveApi(el);
+    const cell = (id) => el.querySelector(`.ag-center-cols-container [col-id="${id}"]`);
+    assert.deepEqual(api.getAllGridColumns().map((column) => column.getColId()), ["0", "1", "2"]);
+    assert.ok(cell("0").classList.contains("ag-table-chart-clickable"));
+    assert.equal(cell("0").textContent, "Foreign exchange");
+    assert.equal(cell("1").classList.contains("ag-table-chart-clickable"), false);
+    cell("1").click();
+    await settle();
+    assert.deepEqual(model.get("params"), { [SQL_PARAM]: sql, desk_filter: "" });
+    cell("0").click();
+    await settle();
+    assert.deepEqual(model.get("params"), { [SQL_PARAM]: sql, desk_filter: "FX" });
+    cell("2").click();
+    await settle();
+    assert.deepEqual(model.get("params"), { [SQL_PARAM]: sql, desk_filter: "FX" });
+    assert.deepEqual(notices, ["sql is reserved for the SQL query."]);
+  } finally {
+    abort.abort();
+  }
+});
+
 test("a backend that names the param query gets the query there, and one long text shows as text", async () => {
   const model = makeModel({ data: { schema }, params: { query: "" } });
   const { el, abort } = mount();
@@ -255,7 +298,13 @@ test("a backend that names the param query gets the query there, and one long te
 
 test("serverSide: the first answer is the first page, and a sort is AG Grid's request sent with core:data:query", async () => {
   const rows = Array.from({ length: 250 }, (_, i) => ({ id: `T${i}`, qty: i }));
-  const model = makeModel({ data: { schema }, params: { [SQL_PARAM]: "" }, definition: { serverSide: true, pageSize: 50 } });
+  const definition = {
+    serverSide: true,
+    pageSize: 50,
+    columnsDefs: [{ field: "id", renderFn: "cellOnClick", renderFnParams: { actionType: "groupBy", groupBy: { paramName: "selected_trade" } } }],
+  };
+  const columnDefs = [{ headerName: "Trade", children: [{ field: "id", colId: "trade_id" }, { field: "qty" }] }];
+  const model = makeModel({ data: { schema }, params: { [SQL_PARAM]: "", selected_trade: "" }, definition });
   const set = model.set.bind(model);
   const runs = [];
   model.set = (key, value) => {
@@ -263,7 +312,7 @@ test("serverSide: the first answer is the first page, and a sort is AG Grid's re
     set(key, value);
     if (key !== "params" || before[SQL_PARAM] === value[SQL_PARAM]) return;
     runs.push(value[SQL_PARAM]);
-    setTimeout(() => model.push("data", { schema, rowData: rows.slice(0, 50), rowCount: rows.length }), 5);
+    setTimeout(() => model.push("data", { schema, columnDefs, rowData: rows.slice(0, 50), rowCount: rows.length }), 5);
   };
   const asked = [];
   const host = {
@@ -288,6 +337,13 @@ test("serverSide: the first answer is the first page, and a sort is AG Grid's re
     assert.equal(api.getGridOption("rowModelType"), "serverSide");
     assert.equal(api.getGridOption("cacheBlockSize"), 50);
     assert.equal(api.getDisplayedRowAtIndex(0)?.data?.id, "T0");
+    const tradeCell = el.querySelector('.ag-center-cols-container [row-index="0"] [col-id="trade_id"]');
+    assert.ok(tradeCell.classList.contains("ag-table-chart-clickable"));
+    tradeCell.click();
+    await settle();
+    assert.deepEqual(model.get("params"), { [SQL_PARAM]: "SELECT id, qty FROM trades", selected_trade: "T0" });
+    assert.deepEqual(runs, ["SELECT id, qty FROM trades"]);
+    assert.equal(asked.length, 0);
 
     api.applyColumnState({ state: [{ colId: "qty", sort: "desc" }] });
     await settle(400);

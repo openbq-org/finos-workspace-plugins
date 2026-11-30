@@ -135,20 +135,20 @@ function clickValue(def, params) {
   return params.value instanceof Date ? params.data?.[def.field] : params.value;
 }
 
-function onCellClick(def, params) {
+export function onCellClick(def, params) {
   const p = def.renderFnParams ?? {};
   const actions = params.context?.actions;
   if (!actions) return;
   const row = params.data ?? {};
   switch (p.actionType) {
     case "groupBy":
-      if (p.groupBy?.paramName) actions.groupBy(p.groupBy.paramName, clickValue(def, params), p.groupBy.forceUpdate === true);
+      if (p.groupBy?.paramName) actions.groupBy?.(p.groupBy.paramName, clickValue(def, params), p.groupBy.forceUpdate === true);
       break;
     case "sendToAgent":
-      actions.sendToAgent(fillTemplate(p.sendToAgent?.markdown ?? `{${def.field}}`, row), p.sendToAgent?.agentId);
+      actions.sendToAgent?.(fillTemplate(p.sendToAgent?.markdown ?? `{${def.field}}`, row), p.sendToAgent?.agentId);
       break;
     case "openUrl":
-      actions.openUrl(p.url ? fillTemplate(p.url, row) : String(clickValue(def, params) ?? ""));
+      actions.openUrl?.(p.url ? fillTemplate(p.url, row) : String(clickValue(def, params) ?? ""));
       break;
     default:
       break;

@@ -167,6 +167,30 @@ A connected file endpoint returns file bytes for the ordinary card request and J
 requests. Opening a local file keeps its events in the card. GET-only endpoints can keep serving
 their normal requests. Use a registered POST endpoint to send grid events.
 
+### Linked dashboard parameters
+
+All six widgets can set a dashboard parameter from a clicked column. Declare the parameter on
+the source widget, then link it to matching parameters on the other dashboard widgets with
+Workspace's parameter grouping controls. Configure the source column in `columnsDefs` under
+`data["<widget-type>"]`:
+
+```json
+{
+  "field": "location",
+  "renderFn": "cellOnClick",
+  "renderFnParams": {
+    "actionType": "groupBy",
+    "groupBy": { "paramName": "event_id", "valueField": "id" }
+  }
+}
+```
+
+Clicking `location` writes that row's `id` to `event_id`. Omit `valueField` to use the clicked
+cell's value. Workspace applies the new value to the linked group. Server-side and SQL widgets
+match the exact returned column names. SQL result columns can use unique aliases, and SQL widgets
+use a separate parameter from the `sql` or `query` parameter that carries the statement.
+This action works independently of the `gridEvents` POST option.
+
 ## The table widget (`aggrid-table`)
 
 The endpoint returns the rows in any of these shapes:
@@ -252,10 +276,7 @@ grouping, pivot, aggregation or `showCellChange`.
 
 **Cell clicks** (`renderFn: "cellOnClick"`):
 
-- `actionType: "groupBy"` writes `groupBy.paramName` (the cell's value, or the row's `valueField`)
-  to the widget's params. Workspace then updates every widget grouped with that param. The param
-  must be one the widget declares in `widgets.json`; a param with `"show": false` does this without
-  showing a control on the card. The widget always refetches, as with `forceUpdate: true`.
+- `actionType: "groupBy"` sets the [linked dashboard parameter](#linked-dashboard-parameters).
 - `actionType: "openUrl"` opens the cell's value, or `renderFnParams.url` with `{field}`
   placeholders, after the user confirms. Only `https:` and `mailto:` links open.
 - `actionType: "sendToAgent"` fills `sendToAgent.markdown` from the row, copies it to the clipboard
@@ -510,7 +531,7 @@ which definition options each widget supports.
 |---|---|---|
 | `data` | No | The endpoint's answer, at the widget's `dataKey`. |
 | `definition` | No | The widget's `data["<type>"]` object, checked against the definition in `plugin.json`. |
-| `params` | Yes, except on the server-side widget | The widget's params. The widgets write the block params, the `sql` param and `groupBy` params. |
+| `params` | Yes | Declared widget parameters, including block params, the SQL statement, and linked dashboard parameters. |
 | `config` | Yes, the `chart` setting | The card's settings: `licenseKey`, `theme` and, on the table, server-side, streaming and file widgets, `chart`. |
 | `theme` | No | The site's mode and colour tokens. |
 | `adminSettings` | No | The organization's settings: `licenseKey` and `theme`. |

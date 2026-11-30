@@ -34,6 +34,7 @@ import {
   setLicense,
   sizeColumnsToContent,
   withExpressions,
+  writeGroupedParam,
 } from "./grid.js";
 
 export const CHANGE_FLASH_MS = 1500;
@@ -292,16 +293,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   const notify = (level, text) => invoke("core:ui:notify", { level, text }).catch(() => {});
 
   const actions = {
-    groupBy(paramName, value, forceUpdate) {
-      const params = model.get("params") || {};
-      if (!Object.hasOwn(params, paramName)) {
-        notify("warning", `${paramName} is not a parameter of this widget.`);
-        return;
-      }
-      model.set("params", { ...params, [paramName]: value });
-      model.save_changes();
-      tracker.record("cellOnClick", { actionType: "groupBy", paramName, value, forceUpdate });
-    },
+    groupBy: (paramName, value, forceUpdate) => writeGroupedParam({ model, experimental, tracker }, paramName, value, forceUpdate),
     openUrl(url) {
       if (!/^(https|mailto):/i.test(url)) {
         notify("warning", "Only https: and mailto: links can be opened.");

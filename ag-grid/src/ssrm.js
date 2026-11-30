@@ -25,11 +25,13 @@ import {
   setLicense,
   sortModelOf,
   withExpressions,
+  writeGroupedParam,
 } from "./grid.js";
 import { createChartView } from "./ag-table-chart/chartView.js";
+import { onCellClick, renderFnsOf } from "./ag-table-chart/columns.js";
 import { headerFromField } from "./ag-table-chart/format.js";
 import { chartSettingsOf } from "./table.js";
-import { queryEndpoint } from "./requests.js";
+import { queryEndpoint, sameParam } from "./requests.js";
 import { attachGridEvents } from "./gridEvents.js";
 
 export const DEFAULT_PAGE_SIZE = 100;
@@ -47,6 +49,68 @@ export function ssrmRowId(idField) {
 /** True when the definition names the fields that identify a row. */
 export function hasRowIds(definition) {
   return typeof definition?.wsRowIdColumn === "string" || (Array.isArray(definition?.wsRowIdColumns) && definition.wsRowIdColumns.length > 0);
+}
+
+export function withGroupedParamColumns(columns, configuredColumns, fieldOf = (field) => field) {
+  const clicks = new Map(
+    (Array.isArray(configuredColumns) ? configuredColumns : [])
+      .filter((column) => column?.field && renderFnsOf(column).includes("cellOnClick") &&
+        column.renderFnParams?.actionType === "groupBy" && column.renderFnParams.groupBy?.paramName)
+      .map((column) => {
+        const field = fieldOf(column.field);
+        const { groupBy } = column.renderFnParams;
+        const valueField = groupBy.valueField && fieldOf(groupBy.valueField);
+        return [field, { field, renderFnParams: { actionType: "groupBy", groupBy: { ...groupBy, valueField } } }];
+      })
+      .filter(([field]) => field !== undefined),
+  );
+  if (!clicks.size) return columns;
+  const decorate = (list) => list.map((column) => {
+    if (Array.isArray(column.children)) return { ...column, children: decorate(column.children) };
+    const configured = clicks.get(column.field);
+    if (!configured) return column;
+    const original = typeof column.onCellClicked === "function" ? column.onCellClicked : undefined;
+    return {
+      ...column,
+      onCellClicked(params) {
+        original?.(params);
+        if (params.data) onCellClick(configured, params);
+      },
+      cellClassRules: { ...column.cellClassRules, "ag-table-chart-clickable": (params) => Boolean(params.data) },
+    };
+  });
+  return decorate(columns);
+}
+
+export function watchRowParams(model, refresh, { excluded = new Set(), waitForData = false } = {}) {
+  let current = model.get("params") || {};
+  let waiting = false;
+  let timer;
+  const schedule = () => {
+    waiting = false;
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 0);
+  };
+  const onParams = () => {
+    const next = model.get("params") || {};
+    const names = new Set([...Object.keys(current), ...Object.keys(next)]);
+    const changed = [...names].some((name) => !excluded.has(name) && !sameParam(current[name], next[name]));
+    current = next;
+    if (!changed) return;
+    if (waitForData) waiting = true;
+    else schedule();
+  };
+  const onData = () => {
+    onParams();
+    if (waiting && model.get("data") != null) schedule();
+  };
+  model.on("change:params", onParams);
+  if (waitForData) model.on("change:data", onData);
+  return () => {
+    clearTimeout(timer);
+    model.off("change:params", onParams);
+    if (waitForData) model.off("change:data", onData);
+  };
 }
 
 export function optionsFor({ model, definition, columnDefs, gridOptions = {}, datasource, initialState, context }) {
@@ -106,6 +170,9 @@ export function createDatasource({ query, say, first = null }) {
   };
   let held = first;
   return {
+    discardFirst() {
+      held = null;
+    },
     getRows(params) {
       const ready = held;
       held = null;
@@ -241,6 +308,7 @@ export default {
     let detach = () => {};
     let detachActions = () => {};
     let detachGridEvents = () => {};
+    let detachParams = () => {};
     let filterBar = null;
     let gridOptions = {};
 
@@ -252,8 +320,19 @@ export default {
       const rowsOnly = !Array.isArray(data.columnDefs);
       const sample = rowsOnly ? data.rowData : [];
       const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), say, first: rowsOnly && !saved.grid ? data : null });
-      const context = { actions: clipboardActions({ experimental, tracker }) };
-      api = createGrid(gridEl, optionsFor({ model, definition, columnDefs: compactColumnDefs(withExpressions(startColumns, sample, { cellExpressions: cellExpressionsOf(gridOptions, definition) }), sample), gridOptions, datasource, initialState: saved.grid, context }));
+      const context = {
+        actions: {
+          ...clipboardActions({ experimental, tracker }),
+          groupBy: (...args) => writeGroupedParam({ model, experimental, tracker }, ...args),
+        },
+      };
+      const columns = withGroupedParamColumns(startColumns, definition.columnsDefs);
+      const columnDefs = compactColumnDefs(withExpressions(columns, sample, { cellExpressions: cellExpressionsOf(gridOptions, definition) }), sample);
+      api = createGrid(gridEl, optionsFor({ model, definition, columnDefs, gridOptions, datasource, initialState: saved.grid, context }));
+      detachParams = watchRowParams(model, () => {
+        datasource.discardFirst();
+        api.refreshServerSide({ purge: true });
+      });
       const resize = () => api && !api.isDestroyed() && api.autoSizeAllColumns();
       for (const name of ["columnRowGroupChanged", "columnValueChanged", "columnPivotChanged", "columnPivotModeChanged"]) api.addEventListener(name, () => setTimeout(resize, 0));
       detach = tracker.attach(api);
@@ -316,6 +395,7 @@ export default {
       detach();
       detachActions();
       detachGridEvents();
+      detachParams();
       filterBar?.destroy();
       chartView?.destroy();
       api?.destroy();

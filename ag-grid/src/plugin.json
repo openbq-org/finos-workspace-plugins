@@ -2099,6 +2099,83 @@
                     ]
                   },
                   "description": "Grid events to send with the grid state to the registered POST endpoint. Event replies are independent of page results. Empty by default."
+                },
+                "columnsDefs": {
+                  "type": "array",
+                  "maxItems": 256,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "field",
+                      "renderFn",
+                      "renderFnParams"
+                    ],
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "The field or SQL result alias displayed in the clickable column."
+                      },
+                      "renderFn": {
+                        "type": [
+                          "string",
+                          "array"
+                        ],
+                        "maxLength": 32,
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "cellOnClick"
+                          ]
+                        },
+                        "description": "Use cellOnClick to write a linked dashboard parameter."
+                      },
+                      "renderFnParams": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "actionType",
+                          "groupBy"
+                        ],
+                        "properties": {
+                          "actionType": {
+                            "const": "groupBy",
+                            "description": "Write a declared widget parameter when a user clicks the column."
+                          },
+                          "groupBy": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "paramName": {
+                                "type": "string",
+                                "maxLength": 64,
+                                "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card."
+                              },
+                              "valueField": {
+                                "type": "string",
+                                "maxLength": 128,
+                                "description": "The field of the row whose value is written, instead of the cell's."
+                              },
+                              "forceUpdate": {
+                                "type": "boolean",
+                                "description": "Kept with the click in the card's state; the param is written either way."
+                              }
+                            },
+                            "required": [
+                              "paramName"
+                            ],
+                            "description": "groupBy: the param that a click writes."
+                          }
+                        },
+                        "description": "The dashboard parameter and source value for this column."
+                      }
+                    }
+                  },
+                  "description": "Fields in the server result that set a declared widget parameter when clicked."
                 }
               },
               "$defs": {
@@ -2208,6 +2285,7 @@
         "permissions": [
           "core:data:read",
           "core:data:query",
+          "core:params:write",
           "core:data:stream",
           "core:copilot:context",
           "core:state:write",
@@ -2246,7 +2324,7 @@
             },
             "params": {
               "bind": "params",
-              "access": "read"
+              "access": "readwrite"
             },
             "meta": {
               "bind": "meta",
@@ -6899,6 +6977,83 @@
                     ]
                   },
                   "description": "Result grid events to send to the registered POST endpoint with the grid state and current query. Event replies are independent of SQL results. Empty by default."
+                },
+                "columnsDefs": {
+                  "type": "array",
+                  "maxItems": 256,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "field",
+                      "renderFn",
+                      "renderFnParams"
+                    ],
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "The field or SQL result alias displayed in the clickable column."
+                      },
+                      "renderFn": {
+                        "type": [
+                          "string",
+                          "array"
+                        ],
+                        "maxLength": 32,
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "cellOnClick"
+                          ]
+                        },
+                        "description": "Use cellOnClick to write a linked dashboard parameter."
+                      },
+                      "renderFnParams": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "actionType",
+                          "groupBy"
+                        ],
+                        "properties": {
+                          "actionType": {
+                            "const": "groupBy",
+                            "description": "Write a declared widget parameter when a user clicks the column."
+                          },
+                          "groupBy": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "paramName": {
+                                "type": "string",
+                                "maxLength": 64,
+                                "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card."
+                              },
+                              "valueField": {
+                                "type": "string",
+                                "maxLength": 128,
+                                "description": "The field of the row whose value is written, instead of the cell's."
+                              },
+                              "forceUpdate": {
+                                "type": "boolean",
+                                "description": "Kept with the click in the card's state; the param is written either way."
+                              }
+                            },
+                            "required": [
+                              "paramName"
+                            ],
+                            "description": "groupBy: the param that a click writes."
+                          }
+                        },
+                        "description": "The dashboard parameter and source value for this column."
+                      }
+                    }
+                  },
+                  "description": "Named SQL result columns that set a declared widget parameter when clicked."
                 }
               }
             }

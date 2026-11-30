@@ -103,6 +103,45 @@ test("a refused query and an error answer fail the block in words", async () => 
   assert.deepEqual(failures, ["fail", "fail"]);
 });
 
+test("server-side cell clicks write a linked parameter and incoming group values refresh the rows", async () => {
+  let desk = "";
+  const host = hostOf({ answer: (request) => {
+    const matching = desk ? rows.filter((row) => row.desk === desk) : rows;
+    return { rowData: matching.slice(request.startRow, request.endRow), rowCount: matching.length };
+  } });
+  const model = makeModel({
+    data: { columnDefs: [{ headerName: "Trade", children: columnDefs }] },
+    params: { desk },
+    definition: {
+      columnsDefs: [{ field: "id", renderFn: "cellOnClick", renderFnParams: { actionType: "groupBy", groupBy: { paramName: "desk", valueField: "desk" } } }],
+    },
+  });
+  model.save_changes = () => { desk = model.get("params").desk; };
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental: host.experimental });
+  try {
+    await settle(300);
+    const api = await liveApi(el);
+    assert.equal(api.getColumn("desk").getColDef().filter, "agTextColumnFilter");
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T0");
+    const cell = el.querySelector('.ag-center-cols-container .ag-row[row-index="1"] [col-id="id"]');
+    assert.ok(cell);
+    cell.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle(300);
+    assert.equal(model.get("params").desk, "Rates");
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T1");
+
+    desk = "FX";
+    model.push("params", { desk });
+    await settle(300);
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T0");
+  } finally {
+    abort.abort();
+    await settle(50);
+  }
+});
+
 test("a widget without core:data:query says why its rows do not load", async () => {
   const host = hostOf({ refuse: refusal("not_granted", "core:data:query needs the permission core:data:query") });
   const model = makeModel({ data: { columnDefs } });

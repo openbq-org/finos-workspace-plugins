@@ -78,20 +78,24 @@ test("an infinite grid offers filters and sorting only when its endpoint is told
 function restHost(values) {
   const model = makeModel({ params: { offset: 0, limit: 50, sort: "", order: "" }, ...values });
   const answer = (params) => {
-    const sorted = params.sort ? [...trades].sort((a, b) => (params.order === "desc" ? b[params.sort] - a[params.sort] : a[params.sort] - b[params.sort])) : trades;
-    return { items: sorted.slice(Number(params.offset), Number(params.offset) + Number(params.limit)), total: trades.length };
+    const matching = params.desk ? trades.filter((row) => row.desk === params.desk) : trades;
+    const sorted = params.sort ? [...matching].sort((a, b) => (params.order === "desc" ? b[params.sort] - a[params.sort] : a[params.sort] - b[params.sort])) : matching;
+    return { items: sorted.slice(Number(params.offset), Number(params.offset) + Number(params.limit)), total: matching.length };
   };
   model.values.data = answer(model.values.params);
   model.requests = [];
+  model.answer = (params) => {
+    setTimeout(() => {
+      model.push("data", undefined);
+      setTimeout(() => model.push("data", answer(params)), 5);
+    }, 5);
+  };
   const set = model.set.bind(model);
   model.set = (key, value) => {
     set(key, value);
     if (key !== "params") return;
     model.requests.push(value);
-    setTimeout(() => {
-      model.push("data", undefined);
-      setTimeout(() => model.push("data", answer(value)), 5);
-    }, 5);
+    model.answer(value);
   };
   return model;
 }
@@ -144,6 +148,41 @@ test("a POST widget with no block param gets each block with core:data:query", a
     assert.deepEqual(requests.at(-1).sortModel, [{ colId: "price", sort: "desc" }]);
     assert.equal(api.getDisplayedRowAtIndex(0).data.price, 119);
     assert.deepEqual(model.writes.filter(([key]) => key === "params"), []);
+  } finally {
+    abort.abort();
+    await settle(50);
+  }
+});
+
+test("infinite cell clicks write a linked parameter and requery the current block when the group changes", async () => {
+  const model = restHost({
+    params: { offset: 0, limit: 50, desk: "" },
+    definition: {
+      blockSize: 50,
+      columnsDefs: [{ field: "id", renderFn: "cellOnClick", renderFnParams: { actionType: "groupBy", groupBy: { paramName: "desk", valueField: "desk" } } }],
+    },
+  });
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal });
+  try {
+    await settle(300);
+    const api = await liveApi(el);
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T0");
+    const cell = el.querySelector('.ag-center-cols-container .ag-row[row-index="1"] [col-id="id"]');
+    assert.ok(cell);
+    cell.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle(300);
+    assert.equal(model.get("params").desk, "FX");
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T1");
+
+    const params = { ...model.get("params"), desk: "Rates" };
+    const matching = trades.filter((row) => row.desk === params.desk);
+    model.values.params = params;
+    model.push("data", { items: matching.slice(0, 50), total: matching.length });
+    model.emit("change:params");
+    await settle(300);
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T0");
   } finally {
     abort.abort();
     await settle(50);

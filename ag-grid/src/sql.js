@@ -1,8 +1,8 @@
 import { renderMarkdown } from "./ag-table-chart/markdown.js";
-import { compactColumnDefs, createGrid, exportsAllowed, formatNumber, gridOptionsFor, applyTheme, paintSite, rowsOf, setLicense } from "./grid.js";
+import { compactColumnDefs, createGrid, exportsAllowed, formatNumber, gridOptionsFor, applyTheme, paintSite, rowsOf, setLicense, writeGroupedParam } from "./grid.js";
 import { queryName } from "./names.js";
 import { PARAM_TYPES, placeholdersOf, savedSqlParams, savedSqlValues, substitute } from "./sqlParams.js";
-import { createDatasource, optionsFor as serverOptionsFor, startColumnsOf } from "./ssrm.js";
+import { createDatasource, optionsFor as serverOptionsFor, startColumnsOf, withGroupedParamColumns } from "./ssrm.js";
 import { queryEndpoint } from "./requests.js";
 import { highlightSql } from "./sql/highlight.js";
 import { attachGridEvents } from "./gridEvents.js";
@@ -281,6 +281,17 @@ export default {
     const definition = model.get("definition") || {};
     const serverSide = definition.serverSide === true;
     let paging = false;
+    const context = {
+      actions: {
+        groupBy(paramName, value, forceUpdate) {
+          if (QUERY_PARAMS.includes(paramName)) {
+            notify("warning", `${paramName} is reserved for the SQL query.`);
+            return;
+          }
+          writeGroupedParam({ model, experimental }, paramName, value, forceUpdate);
+        },
+      },
+    };
 
     const destroyGrid = () => {
       detachGridEvents();
@@ -296,7 +307,11 @@ export default {
 
     const showGrid = (result) => {
       const rowData = gridRows(result);
-      const columnDefs = gridColumns(result);
+      const fieldOf = (name) => {
+        const index = result.columns.findIndex((column) => column.name === name);
+        return index === -1 ? undefined : String(index);
+      };
+      const columnDefs = withGroupedParamColumns(gridColumns(result), definition.columnsDefs, fieldOf);
       if (api) {
         api.setGridOption("columnDefs", columnDefs);
         api.setGridOption("rowData", rowData);
@@ -304,7 +319,7 @@ export default {
       }
       gridHost = element("div", "sx-grid");
       output.replaceChildren(gridHost);
-      api = createGrid(gridHost, gridOptionsFor({ model, columnDefs, rowData, pagination: rowData.length > 100 }));
+      api = createGrid(gridHost, gridOptionsFor({ model, columnDefs, rowData, pagination: rowData.length > 100, context }));
       detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
     };
 
@@ -317,8 +332,9 @@ export default {
       gridHost = element("div", "sx-grid");
       output.replaceChildren(gridHost);
       const columns = startColumnsOf(data) ?? [];
+      const columnDefs = withGroupedParamColumns(compactColumnDefs(columns, data.rowData ?? []), definition.columnsDefs);
       const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), first: data, say: (text) => { if (text) status.textContent = text; } });
-      api = createGrid(gridHost, serverOptionsFor({ model, definition, columnDefs: compactColumnDefs(columns, data.rowData ?? []), datasource }));
+      api = createGrid(gridHost, serverOptionsFor({ model, definition, columnDefs, datasource, context }));
       detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
       paging = true;
     };

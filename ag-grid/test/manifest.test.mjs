@@ -25,13 +25,12 @@ test("the six widget types, each drawn by its own module", () => {
   assert.deepEqual(Object.keys(WIDGETS).sort(), widgets.map((w) => w.id).sort());
 });
 
-test("every widget reads its meta and data, the server-side one writes no params, and each has a theme setting", () => {
+test("every widget reads its meta and data, writes params, and has a theme setting", () => {
   for (const widget of widgets) {
-    const writes = widget.id !== "ssrm";
     assert.equal(widget.model.traits.meta.bind, "meta");
-    assert.equal(widget.model.traits.params.access, writes ? "readwrite" : "read", widget.id);
+    assert.equal(widget.model.traits.params.access, "readwrite", widget.id);
     assert.ok(widget.permissions.includes("core:data:read"), widget.id);
-    assert.equal(widget.permissions.includes("core:params:write"), writes, widget.id);
+    assert.ok(widget.permissions.includes("core:params:write"), widget.id);
     assert.deepEqual(widget.settings.schema.properties.theme.enum, ["balham", "quartz", "alpine", "material", "compact"]);
   }
   assert.equal(manifest.adminSettings.defaults.theme, "balham");
@@ -53,9 +52,9 @@ test("each widget type's widgets.json definition offers exactly the keys its mod
   assert.deepEqual(keys("table"), TABLE_KEYS);
   assert.deepEqual(keys("streaming"), [...TABLE_KEYS, "maxStreamRows", "streamNewestFirst"]);
   assert.deepEqual(keys("file"), [...TABLE_KEYS, "dataKey", "sheet"]);
-  assert.deepEqual(keys("ssrm"), ["pageSize", "wsRowIdColumn", "wsRowIdColumns", "enableCharts", "chartView", "gridEvents"]);
+  assert.deepEqual(keys("ssrm"), ["pageSize", "wsRowIdColumn", "wsRowIdColumns", "enableCharts", "chartView", "gridEvents", "columnsDefs"]);
   assert.deepEqual(keys("infinite"), ["showAll", "formatterFn", "wsRowIdColumn", "wsRowIdColumns", "columnsDefs", "enableCellExpressions", "emptyValue", "blockSize", "maxBlocksInCache", "requestParams", "rowsKey", "totalKey", "gridEvents"]);
-  assert.deepEqual(keys("sql"), ["serverSide", "pageSize", "gridEvents"]);
+  assert.deepEqual(keys("sql"), ["serverSide", "pageSize", "gridEvents", "columnsDefs"]);
   for (const { id } of widgets) assert.deepEqual(definitionOf(id).properties.gridEvents.items.enum, GRID_EVENTS, id);
 });
 
