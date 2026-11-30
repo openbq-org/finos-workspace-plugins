@@ -282,10 +282,10 @@ def _aggregates(request: dict, known: dict[str, str]) -> list[tuple[str, str]]:
 def _pivot_values(source: Source, table: str, known: dict[str, str], request: dict, pivots: list[str]) -> list[list]:
     where = _where(request, known, request["levels"])
     casts = ", ".join(f"CAST({quoted(p)} AS TEXT)" for p in pivots)
-    found = source.rows(f"SELECT DISTINCT {casts} FROM {table}{where} ORDER BY {', '.join(str(i + 1) for i in range(len(pivots)))} LIMIT {MAX_PIVOT_VALUES + 1}")
+    found = source.rows(f"SELECT DISTINCT {casts} FROM {table}{where} LIMIT {MAX_PIVOT_VALUES + 1}")
     if len(found) > MAX_PIVOT_VALUES:
         raise QueryError(f"Pivoting on {', '.join(pivots)} would make more than {MAX_PIVOT_VALUES} columns.")
-    return found
+    return sorted(found, key=lambda combo: [(value is None, value or "") for value in combo])
 
 
 def _grouped(source: Source, table: str, known: dict[str, str], request: dict) -> dict:

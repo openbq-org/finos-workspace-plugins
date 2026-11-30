@@ -50,6 +50,14 @@ python -m pytest tests
 ```
 
 The tests drive the routes the way the API does, with a stand-in for the broker that checks the
-call token and the origin and answers the same way. Behind it, every server-side test runs twice:
-on the example backend's SQLite data source (`../example-backend/sqldb.py`) and on DuckDB, with the
-same 20,000 trades, and every answer is compared with what the trades give in Python.
+call token and the origin and answers the same way. Behind it, every server-side test runs on the
+example backend's SQLite data source (`../example-backend/sqldb.py`), on DuckDB and, when
+`AG_GRID_TEST_POSTGRES` holds a connection URL, on PostgreSQL, with the same 20,000 trades, and
+every answer is compared with what the trades give in Python. CI runs them on PostgreSQL 19:
+
+```bash
+docker run -d --name aggrid-pg -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:19
+AG_GRID_TEST_POSTGRES=postgresql://postgres@localhost:5432/postgres python -m pytest tests
+```
+
+The tests replace the tables `trades` and `desks` of that database.

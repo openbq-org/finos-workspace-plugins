@@ -1,5 +1,7 @@
 import json
+import os
 from collections import defaultdict
+from decimal import Decimal
 
 import broker
 import duckdb
@@ -47,7 +49,42 @@ def duckdb_source():
     return run
 
 
+def postgres_source(dsn: str):
+    import psycopg
+
+    con = psycopg.connect(dsn, autocommit=True)
+    con.execute("DROP TABLE IF EXISTS trades, desks")
+    con.execute(
+        "CREATE TABLE trades (id TEXT, traded DATE, region TEXT, desk TEXT, trader TEXT, product TEXT,"
+        " currency TEXT, quantity INTEGER, price DOUBLE PRECISION, notional DOUBLE PRECISION)"
+    )
+    with con.cursor() as cursor, cursor.copy(f"COPY trades ({', '.join(FIELDS)}) FROM STDIN") as copy:
+        for t in BOOK:
+            copy.write_row([t[f] for f in FIELDS])
+    con.execute("CREATE TABLE desks (desk TEXT, head TEXT, floor INTEGER)")
+    columns = "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = %s ORDER BY ordinal_position"
+    engine = con.execute("SHOW server_version").fetchone()[0]
+
+    def value(v):
+        return float(v) if isinstance(v, Decimal) else v
+
+    def run(sql: str) -> dict:
+        if not sql.strip():
+            tables = [{"name": t, "schema": "public", "columns": [{"name": n, "type": k} for n, k in con.execute(columns, [t]).fetchall()]} for t in ("trades", "desks")]
+            return {"schema": {"engine": f"PostgreSQL {engine}", "tables": tables}}
+        try:
+            cursor = con.execute(sql)
+            found = cursor.fetchmany(sqldb.MAX_ROWS + 1)
+        except psycopg.Error as error:
+            return {"error": str(error)}
+        return {"columns": [{"name": d.name, "type": d.type_display} for d in cursor.description], "rows": [[value(v) for v in r] for r in found[: sqldb.MAX_ROWS]], "truncated": len(found) > sqldb.MAX_ROWS}
+
+    return run
+
+
 SOURCES = {"sqlite": sqlite_source, "duckdb": duckdb_source()}
+if os.environ.get("AG_GRID_TEST_POSTGRES"):
+    SOURCES["postgres"] = postgres_source(os.environ["AG_GRID_TEST_POSTGRES"])
 
 
 def stand_in(seen: list, source=sqlite_source):
@@ -122,7 +159,7 @@ def test_the_columns_of_a_table_with_their_kinds(client):
     kinds = {c["name"]: c["kind"] for c in answer["columns"]}
     assert list(kinds) == ["id", "traded", "region", "desk", "trader", "product", "currency", "quantity", "price", "notional"]
     assert (kinds["id"], kinds["traded"], kinds["quantity"], kinds["price"], kinds["notional"]) == ("text", "date", "number", "number", "number")
-    assert answer["engine"].startswith(("SQLite", "DuckDB"))
+    assert answer["engine"].startswith(("SQLite", "DuckDB", "PostgreSQL"))
     assert "no table" in call(client, "ssrm_columns", table="positions")["error"]
 
 

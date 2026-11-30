@@ -30,6 +30,15 @@ jobs:
   backend:
     name: AgGrid plugin backend
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      AG_GRID_TEST_POSTGRES: postgresql://postgres@localhost:5432/postgres
     defaults:
       run:
         working-directory: ag-grid/backend
