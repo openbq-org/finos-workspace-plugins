@@ -139,6 +139,34 @@ test("grid events send the grid state with core:data:query, and the answer chang
   abort.abort();
 });
 
+test("grid events on a widget whose endpoint is not POST stop after the first refusal, with one notice", async () => {
+  const textColumns = columnDefs.map((def) => (def.field === "name" ? { ...def, filter: "agTextColumnFilter" } : def));
+  const sent = [];
+  const notices = [];
+  const host = {
+    async invoke(name, message) {
+      if (name === "core:ui:notify") notices.push(message.text);
+      if (name !== "core:data:query") return [{}, []];
+      sent.push(message.body);
+      throw Object.assign(new Error("the widget's endpoint takes no body, because its method is not POST"), { name: "unavailable" });
+    },
+  };
+  const { el, abort } = await render({ data: { columnDefs: textColumns, rowData: rows }, definition: { gridEvents: ["filterChanged"] } }, host);
+  try {
+    const api = await liveApi(el);
+    api.setFilterModel({ name: { filterType: "text", type: "contains", filter: "o" } });
+    await settle(50);
+    api.setFilterModel(null);
+    api.setFilterModel({ name: { filterType: "text", type: "contains", filter: "B" } });
+    await settle(50);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(notices, ["Grid events are off for this card: the widget's endpoint takes no body, because its method is not POST."]);
+    assert.equal(api.getDisplayedRowCount(), 1);
+  } finally {
+    abort.abort();
+  }
+});
+
 test("grid events preserve existing rows on an empty acknowledgment and ignore a reply after abort", async () => {
   const textColumns = columnDefs.map((def) => (def.field === "name" ? { ...def, filter: "agTextColumnFilter" } : def));
   const pending = [];
