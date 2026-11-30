@@ -1,0 +1,40 @@
+name: Plugin rules
+
+# Every plugin folder follows the rules in PLUGINS.md, and a plugin made from template/ builds
+# and passes Workspace's checks, so a new plugin starts from one that works.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: Every plugin follows the rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/check-plugins.mjs
+
+  template:
+    name: A plugin made from the template builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/new-plugin.mjs template-check --name "Template check" --type template-check --publisher dlee-bq
+      - run: npm test
+        working-directory: template-check
+      - run: npm run build
+        working-directory: template-check
+      - run: npm run verify
+        working-directory: template-check
+      - run: node scripts/check-plugins.mjs

@@ -11,6 +11,20 @@ package, `dist/<plugin id>/<version>/`, which a deployment places in its plugins
 | [`plotly-charts/`](plotly-charts/README.md) | Plotly charts | `plotly`: any backend's Plotly figure, drawn with plotly.js, with a data table, a modebar toggle, a saved zoom and static copies |
 | [`react-flow/`](react-flow/README.md) | React Flow | `reactflow`: editable flow diagrams of nodes and edges, laid out automatically, which the user rearranges and the AI agent reads and rewrites |
 
+## Add a plugin
+
+Every plugin follows the same [plugin rules](PLUGINS.md). Start a new one from the template, which
+writes the folder, its CI workflow and its row in the table above:
+
+```bash
+node scripts/new-plugin.mjs <id> --name "<Name>" --type <widget type> --description "<one sentence>" [--publisher <github login>]
+```
+
+Use the Node version in [`.nvmrc`](.nvmrc), the one CI uses (`nvm use` or `fnm use`).
+
+[Put a plugin on a Workspace](PLUGINS.md#put-a-plugin-on-a-workspace) covers placing a built
+package in a Workspace's plugins directory, approving it, and giving it to people.
+
 ## Shared tooling
 
 | Path | What it does |
@@ -18,8 +32,11 @@ package, `dist/<plugin id>/<version>/`, which a deployment places in its plugins
 | `scripts/verify.mjs` | `npm run verify` in a plugin folder: checks the built package as Workspace's discovery does, and prints the version digest. |
 | `scripts/install.mjs` | `npm run install:workspace` in a plugin folder: copies the package into a local plugins directory. |
 | `scripts/sync-dev.mjs` | `npm run dev:workspace` in a plugin folder: replaces the files of a development version, started with Patch, Minor or Major on a `MODE=local` stack, with the build. |
+| `scripts/new-plugin.mjs` | Creates a plugin folder from [`template/`](template/), with its CI workflow and README row. |
+| `scripts/check-plugins.mjs` | Checks that every plugin folder follows the [plugin rules](PLUGINS.md). |
 | `scripts/install-release.sh` | On a server: downloads one plugin's GitHub Release, checks it, and places it in the plugins directory. |
 | `.github/workflows/<plugin>.yml` | Tests and builds a plugin when its folder changes. |
+| `.github/workflows/plugin-rules.yml` | Checks the plugin rules, and builds a plugin made from the template, on every pull request. |
 | `.github/workflows/release.yml` | Publishes one plugin's package for a tag `<plugin folder>-v<version>`. |
 
 ## Release a plugin
