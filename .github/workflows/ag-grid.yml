@@ -27,6 +27,17 @@ jobs:
       - run: npm run build
       - run: npm run verify
 
+  backend:
+    name: AgGrid plugin backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ag-grid/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - run: .venv/bin/python -m pytest -q tests
+
   example-backend:
     name: AgGrid example backend
     runs-on: ubuntu-latest

@@ -160,6 +160,14 @@ async def sql_pages(request: Request) -> JSONResponse:
         return JSONResponse({"schema": sqldb.schema(), "error": str(error)})
 
 
+async def sql_source(request: Request) -> JSONResponse:
+    body = await body_of(request)
+    try:
+        return JSONResponse(sqldb.run(body.get("sql", ""), sqldb.MAX_SOURCE_SQL))
+    except sqldb.QueryError as error:
+        return JSONResponse({"error": str(error)})
+
+
 async def sql(request: Request) -> JSONResponse:
     body = await body_of(request)
     try:
@@ -190,6 +198,7 @@ app = Starlette(
         WebSocketRoute("/ag-grid/tape/stream", instruments.tape),
         WebSocketRoute("/ag-grid/instruments/stream", instruments.stream),
         Route("/ag-grid/sql", sql, methods=["POST"]),
+        Route("/sql", sql_source, methods=["POST"]),
         Route("/ag-grid/sql-pages", sql_pages, methods=["POST"]),
     ],
     middleware=[Middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["*"])],

@@ -102,6 +102,8 @@ if (manifest) {
   const texts = [
     ["name", manifest.name, SHORT_TEXT],
     ["description", manifest.description, SENTENCE],
+    ...(manifest.dataSources ?? []).map((source, i) => [`dataSources/${i}/purpose`, source.purpose, SENTENCE]),
+    ...(manifest.secrets ?? []).map((secret, i) => [`secrets/${i}/purpose`, secret.purpose, SENTENCE]),
     ...(manifest.contributes?.widgets ?? []).flatMap((widget, i) => [
       [`contributes/widgets/${i}/name`, widget.name, SHORT_TEXT],
       [`contributes/widgets/${i}/description`, widget.description, SENTENCE],

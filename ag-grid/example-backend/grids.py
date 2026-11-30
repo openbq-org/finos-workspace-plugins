@@ -59,6 +59,15 @@ WIDGETS = {
         },
         gridData={"w": 40, "h": 24},
     ),
+    "aggrid_ssrm_plugin_backend": widget(
+        "Trades, server-side through the plugin backend",
+        "aggrid-ssrm with data.aggrid-ssrm.table: the plugin's own backend pages, sorts, filters, groups, aggregates and pivots the trades table as SQL, which it runs on the organization's sql data source, this backend's POST /sql",
+        "aggrid-ssrm",
+        "/ag-grid/trades/ssrm",
+        method="POST",
+        data={"aggrid-ssrm": {"table": "trades", "pageSize": 50}},
+        gridData={"w": 40, "h": 24},
+    ),
     "aggrid_infinite_state": infinite(
         "Trades, infinite (request in the body)",
         "aggrid-infinite over a POST endpoint: each block's startRow, endRow, sortModel and filterModel are the JSON body, answered with rowData and rowCount",

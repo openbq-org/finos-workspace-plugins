@@ -2,7 +2,7 @@ import { renderMarkdown } from "./ag-table-chart/markdown.js";
 import { compactColumnDefs, createGrid, exportsAllowed, formatNumber, gridOptionsFor, applyTheme, paintSite, rowsOf, setLicense, writeGroupedParam } from "./grid.js";
 import { queryName } from "./names.js";
 import { PARAM_TYPES, placeholdersOf, savedSqlParams, savedSqlValues, substitute } from "./sqlParams.js";
-import { createDatasource, optionsFor as serverOptionsFor, startColumnsOf, withGroupedParamColumns } from "./ssrm.js";
+import { backendCall, createDatasource, optionsFor as serverOptionsFor, startColumnsOf, withGroupedParamColumns } from "./ssrm.js";
 import { queryEndpoint } from "./requests.js";
 import { highlightSql } from "./sql/highlight.js";
 import { attachGridEvents } from "./gridEvents.js";
@@ -374,8 +374,9 @@ export default {
       tables.replaceChildren(list, ...notes);
     };
 
-    const onData = () => {
-      const data = model.get("data");
+    const onData = () => show(model.get("data"), paramSql());
+
+    const show = (data, sql) => {
       if (data === undefined || data === null) {
         if (pending) status.textContent = "Running…";
         return;
@@ -387,7 +388,6 @@ export default {
         mirror();
       }
       if (paging && pending === null) return;
-      const sql = paramSql();
       const result = resultOf(data);
       run.disabled = false;
       pending = null;
@@ -438,7 +438,7 @@ export default {
       lastSent = sourceKey();
       run.classList.remove("sx-stale");
       if (!declared()) {
-        showMessage(`The widget declares no ${SQL_PARAM} (or query) body parameter in widgets.json.`, "refused");
+        runOnBackend(sql);
         return;
       }
       if (sql === paramSql()) {
@@ -452,6 +452,35 @@ export default {
       status.textContent = "Running…";
       model.set("params", { ...(model.get("params") || {}), [queryParam()]: sql });
       model.save_changes();
+    };
+
+    const fromBackend = async (route, args) => {
+      try {
+        return await backendCall(experimental, route, args);
+      } catch (error) {
+        return { error: `The plugin's backend could not be reached: ${error instanceof Error ? error.message : String(error)}` };
+      }
+    };
+
+    const runOnBackend = async (sql) => {
+      pending = sql;
+      run.disabled = true;
+      status.textContent = "Running…";
+      const answer = await fromBackend("sql_query", { sql });
+      if (signal.aborted || pending !== sql) return;
+      show(answer ?? { error: "The plugin's backend did not answer." }, sql);
+    };
+
+    const loadSchema = async () => {
+      engine.textContent = "Reading the sql data source…";
+      const answer = await fromBackend("sql_schema", {});
+      if (signal.aborted) return;
+      if (typeof answer?.error === "string") {
+        engine.textContent = "";
+        showMessage(answer.error, "error");
+        return;
+      }
+      show(answer, "");
     };
 
     const onParams = () => {
@@ -871,7 +900,7 @@ export default {
     });
 
     onTheme();
-    if (!declared()) showMessage(`The widget declares no ${SQL_PARAM} (or query) body parameter in widgets.json.`, "refused");
+    if (!declared()) loadSchema();
     else onData();
   },
 };

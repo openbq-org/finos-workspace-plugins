@@ -5,6 +5,7 @@ import trades
 
 MAX_ROWS = 1_000
 MAX_SQL = 4096
+MAX_SOURCE_SQL = 65_536
 TIMEOUT_SECONDS = 5
 DESKS = [
     {"desk": "Rates", "head": "Ana", "floor": 3},
@@ -55,11 +56,11 @@ def schema() -> dict:
     return {"engine": f"SQLite {sqlite3.sqlite_version}", "tables": tables}
 
 
-def run(sql: str) -> dict:
+def run(sql: str, max_length: int = MAX_SQL) -> dict:
     if not isinstance(sql, str) or not sql.strip():
         return {"schema": schema()}
-    if len(sql) > MAX_SQL:
-        raise QueryError(f"The query is longer than {MAX_SQL} characters.")
+    if len(sql) > max_length:
+        raise QueryError(f"The query is longer than {max_length} characters.")
     deadline = time.monotonic() + TIMEOUT_SECONDS
     DATABASE.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
     DATABASE.set_authorizer(authorize)

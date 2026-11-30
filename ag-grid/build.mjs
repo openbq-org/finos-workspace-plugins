@@ -33,6 +33,12 @@ for (const [name, bytes] of Object.entries(extensions)) {
 writeFileSync(join(out, "assets", "widgets.schema.json"), `${JSON.stringify(widgetsSchemaOf(manifest), null, 2)}\n`);
 cpSync(join(root, "src/skills"), join(out, "skills"), { recursive: true });
 
+const NOT_SHIPPED = new Set(["README.md", "requirements-dev.txt", "tests", "__pycache__", ".venv", ".pytest_cache"]);
+const shipped = readdirSync(join(root, "backend")).filter((name) => !NOT_SHIPPED.has(name));
+for (const name of shipped) if (!/\.py$|^requirements\.txt$/.test(name)) throw new Error(`backend/${name} is neither a Python module nor the requirements, and would change the version's digest`);
+mkdirSync(join(out, "backend"));
+for (const name of shipped) copyFileSync(join(root, "backend", name), join(out, "backend", name));
+
 const bundled = await build({
   entryPoints: [join(root, "src/entry.js")],
   outfile: join(out, "entry.js"),

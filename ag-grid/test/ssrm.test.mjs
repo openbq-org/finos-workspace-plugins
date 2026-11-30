@@ -85,6 +85,43 @@ test("each request goes to the endpoint as the JSON body with core:data:query, a
   abort.abort();
 });
 
+test("a definition that names a table reads its columns and every block from the plugin's backend, not the endpoint", async () => {
+  const calls = [];
+  const experimental = {
+    async invoke(name, message) {
+      calls.push([name, message]);
+      if (name !== "core:backend:call") return [{}, []];
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (message.route === "ssrm_columns") return [{ engine: "SQLite", table: message.args.table, columns: [{ name: "id", type: "TEXT", kind: "text" }, { name: "traded", type: "DATE", kind: "date" }, { name: "qty", type: "INTEGER", kind: "number" }] }, []];
+      const request = JSON.parse(message.args.request);
+      const matching = request.filterModel.id ? rows.filter((r) => r.id === request.filterModel.id.filter) : rows;
+      return [{ rows: matching.slice(request.startRow, request.endRow), rowCount: matching.length }, []];
+    },
+  };
+  const model = makeModel({ data: { columnDefs: [{ field: "ignored" }] }, definition: { table: "trades", pageSize: 100 } });
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental });
+  await settle(300);
+  try {
+    const api = await liveApi(el);
+    assert.deepEqual(api.getColumns().map((c) => [c.getColId(), c.getColDef().filter]), [["id", "agTextColumnFilter"], ["traded", "agDateColumnFilter"], ["qty", "agNumberColumnFilter"]]);
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T0");
+    assert.equal(calls.some(([name]) => name === "core:data:query"), false, "the endpoint is not asked");
+    const routes = calls.filter(([name]) => name === "core:backend:call").map(([, m]) => m);
+    assert.deepEqual(routes[0], { route: "ssrm_columns", args: { table: "trades" } });
+    assert.equal(routes[1].route, "ssrm_rows");
+    assert.equal(routes[1].args.table, "trades");
+    assert.deepEqual(JSON.parse(routes[1].args.request).groupKeys, []);
+    api.setFilterModel({ id: { filterType: "text", type: "equals", filter: "T7" } });
+    await settle(300);
+    assert.equal(api.getDisplayedRowCount(), 1);
+    assert.equal(api.getDisplayedRowAtIndex(0).data.id, "T7");
+  } finally {
+    abort.abort();
+  }
+});
+
 test("a refused query and an error answer fail the block in words", async () => {
   const failures = [];
   const strip = [];

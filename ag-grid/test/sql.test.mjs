@@ -88,13 +88,42 @@ test("Run writes the query to the sql body param, and the answer shows in the gr
   assert.equal(model.listenerCount("change:data"), 0);
 });
 
-test("a widget without the sql param says so", async () => {
-  const model = makeModel({ data: { schema }, params: {} });
+test("a card without the sql param, as one added on its own, runs on the organization's sql data source through the plugin's backend", async () => {
+  const calls = [];
+  const host = {
+    async invoke(name, message) {
+      calls.push([name, message]);
+      if (name !== "core:backend:call") return [{}, []];
+      if (message.route === "sql_schema") return [{ schema }, []];
+      if (message.route === "sql_query") return [message.args.sql.includes("nothing") ? { error: "no such table: nothing" } : { columns: result.columns, rows: result.rows, truncated: false }, []];
+      throw new Error(`unexpected route ${message.route}`);
+    },
+  };
+  const model = makeModel({ params: {} });
   const { el, abort } = mount();
   plugin.initialize({ model });
-  await plugin.render({ model, el, signal: abort.signal, experimental });
-  assert.match(el.querySelector(".sx-message").textContent, /declares no sql/);
-  abort.abort();
+  await plugin.render({ model, el, signal: abort.signal, experimental: host });
+  try {
+    await settle(50);
+    assert.equal(el.querySelector(".sx-engine").textContent, "SQLite 3.50");
+    assert.deepEqual([...el.querySelectorAll(".sx-name")].map((b) => b.textContent), ["trades"]);
+    const editor = el.querySelector(".sx-editor");
+    editor.value = "SELECT desk, count(*) AS n FROM trades GROUP BY desk";
+    el.querySelector(".sx-run").click();
+    await settle(300);
+    const api = await liveApi(el);
+    assert.equal(api.getDisplayedRowCount(), 2);
+    assert.match(el.querySelector(".sx-status").textContent, /^2 rows/);
+    assert.deepEqual(calls.filter(([name]) => name === "core:backend:call").map(([, m]) => m.route), ["sql_schema", "sql_query"]);
+    assert.equal(calls.some(([name]) => name === "core:params:write"), false, "the query is not a param of the card");
+    assert.deepEqual(model.writes.filter(([key]) => key === "params"), []);
+    editor.value = "SELECT * FROM nothing";
+    el.querySelector(".sx-run").click();
+    await settle(100);
+    assert.equal(el.querySelector(".sx-message").textContent, "no such table: nothing");
+  } finally {
+    abort.abort();
+  }
 });
 
 test("a static copy keeps the columns and rows the table widget's artifact takes", () => {

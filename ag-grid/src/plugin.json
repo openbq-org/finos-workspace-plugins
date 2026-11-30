@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "ag-grid",
   "name": "AgGrid",
-  "description": "AgGrid Enterprise widgets with integrated charts: a table, a server-side table, an infinite table, a streaming grid and a SQL editor, each fed by its widget's endpoint.",
+  "description": "AgGrid Enterprise widgets with integrated charts: a table, a server-side table, an infinite table, a streaming grid and a SQL editor, each fed by its widget's endpoint, and a plugin backend that runs the server-side table and the SQL editor on the organization's SQL database.",
   "publisher": {
     "name": "dlee-bq"
   },
@@ -116,6 +116,73 @@
   "cspNotes": {
     "script-src": "Compiles DuckDB-WASM, the package's own assets/duckdb-eh.wasm, which completes the SQL editor's queries inside the frame.",
     "connect-src": "DuckDB-WASM reads its binary from a blob: URL the frame makes of that asset. No host is reachable."
+  },
+  "dataSources": [
+    {
+      "id": "sql",
+      "purpose": "A SQL database of the organization, behind one of its backends: POST /sql with {\"sql\"} answers {\"columns\", \"rows\"} or {\"error\"}, and an empty query its {\"schema\"}. The server-side table and the SQL widget read it, through the plugin's backend."
+    }
+  ],
+  "server": {
+    "backend": {
+      "protocol": 1,
+      "routes": [
+        {
+          "id": "ssrm_columns",
+          "args": {
+            "table": {
+              "type": "string",
+              "maxLength": 128,
+              "required": true
+            }
+          },
+          "response": {
+            "maxBytes": 1048576,
+            "timeoutMs": 15000
+          }
+        },
+        {
+          "id": "ssrm_rows",
+          "args": {
+            "table": {
+              "type": "string",
+              "maxLength": 128,
+              "required": true
+            },
+            "request": {
+              "type": "string",
+              "maxLength": 32768,
+              "required": true
+            }
+          },
+          "response": {
+            "maxBytes": 5242880,
+            "timeoutMs": 30000
+          }
+        },
+        {
+          "id": "sql_schema",
+          "response": {
+            "maxBytes": 1048576,
+            "timeoutMs": 15000
+          }
+        },
+        {
+          "id": "sql_query",
+          "args": {
+            "sql": {
+              "type": "string",
+              "maxLength": 4096,
+              "required": true
+            }
+          },
+          "response": {
+            "maxBytes": 5242880,
+            "timeoutMs": 30000
+          }
+        }
+      ]
+    }
   },
   "contributes": {
     "widgets": [
@@ -2536,8 +2603,13 @@
             "definition": {
               "type": "object",
               "additionalProperties": false,
-              "description": "data[\"aggrid-ssrm\"]: the page size, how rows are identified, and the chart of the current page.",
+              "description": "data[\"aggrid-ssrm\"]: the table the plugin's backend reads, the page size, how rows are identified, and the chart of the current page.",
               "properties": {
+                "table": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "description": "A table of the organization's sql data source, as table or schema.table. The plugin's own backend then pages, sorts, filters, groups, aggregates and pivots it as SQL, and the endpoint's answer is not read."
+                },
                 "pageSize": {
                   "type": "integer",
                   "minimum": 10,
@@ -2999,7 +3071,8 @@
           "core:ui:menu",
           "core:export:provide",
           "core:clipboard:write",
-          "core:ui:notify"
+          "core:ui:notify",
+          "core:backend:call"
         ],
         "model": {
           "traits": {
@@ -3139,7 +3212,13 @@
             "icon": "columns",
             "placement": "menu"
           }
-        ]
+        ],
+        "server": {
+          "routes": [
+            "ssrm_columns",
+            "ssrm_rows"
+          ]
+        }
       },
       {
         "id": "infinite",
@@ -8428,7 +8507,7 @@
       {
         "id": "sql",
         "name": "AgGrid SQL",
-        "description": "A SQL editor with completion for the backend's database: the query is the widget's sql body param, and the result shows in AgGrid.",
+        "description": "A SQL editor with completion and the result in AgGrid: on the organization's sql data source through the plugin's backend, or on the backend whose widget declares a sql body param.",
         "category": "Data",
         "handles": [
           {
@@ -8910,7 +8989,8 @@
           "core:ui:button",
           "core:dashboard:add-widget",
           "core:clipboard:write",
-          "core:ui:notify"
+          "core:ui:notify",
+          "core:backend:call"
         ],
         "model": {
           "traits": {
@@ -8987,7 +9067,14 @@
             "icon": "table",
             "placement": "navbar"
           }
-        ]
+        ],
+        "server": {
+          "routes": [
+            "sql_schema",
+            "sql_query"
+          ]
+        },
+        "standalone": true
       }
     ],
     "skills": [

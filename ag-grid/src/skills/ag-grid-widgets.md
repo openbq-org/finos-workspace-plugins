@@ -1,15 +1,15 @@
 # The AgGrid widgets
 
-The AgGrid plugin has six widgets. Show the table in the chat; the others need a backend's widget, which the user adds to a dashboard (the file widget can also be added on its own and opened on a file).
+The AgGrid plugin has six widgets. Show the table in the chat; the others need a backend's widget, which the user adds to a dashboard. The file widget can also be added on its own and opened on a file, and the SQL widget added on its own runs on the organization's SQL database through the plugin's backend.
 
 | Widget | Type | Shows | When it fits |
 |---|---|---|---|
 | `ag-grid/table` | `aggrid-table` | Rows a backend returns, or rows you give | Any list of records the user will want to sort, filter, group, pivot, chart, copy or export. This is the one you show in the chat. |
-| `ag-grid/ssrm` | `aggrid-ssrm` | A large table paged, sorted, filtered, grouped and pivoted by the backend | Tables too big to send at once. The backend answers each request of the grid. |
+| `ag-grid/ssrm` | `aggrid-ssrm` | A large table paged, sorted, filtered, grouped and pivoted by the backend | Tables too big to send at once. The backend answers each request of the grid, or, for a widget that names a `table`, the plugin's backend runs it on the organization's SQL database. |
 | `ag-grid/infinite` | `aggrid-infinite` | A long table that loads in blocks as the user scrolls | A backend that answers blocks of rows (startRow and endRow, offset and limit, or a grid state), without grouping. |
 | `ag-grid/streaming` | `aggrid-streaming` | Rows kept current by a WebSocket that FINOS Workspace opens | A feed that changes while the user watches, such as prices or a trade tape. |
 | `ag-grid/file` | `aggrid-file` | A CSV, TSV, JSON or Excel (.xlsx) file as a table | A file the backend sends, or one the user opens on the card. |
-| `ag-grid/sql` | `aggrid-sql` | A SQL editor with completion, `{{name}}` parameters, and the result | A question about a backend's database that the user will want to edit and rerun. |
+| `ag-grid/sql` | `aggrid-sql` | A SQL editor with completion, `{{name}}` parameters, and the result | A question about a backend's database, or the organization's, that the user will want to edit and rerun. |
 
 ## The table component
 
@@ -41,9 +41,9 @@ The `type` is the AgGrid type, and the widget's options go in `data["<type>"]`, 
 - **Table and streaming** (`data["aggrid-table"]`, `data["aggrid-streaming"]`): `columnsDefs` with `field`, `headerName`, `formatterFn` (`int`, `none`, `percent`, `normalized`, `normalizedPercent`, `dateToYear`, `compact` for 45.00B), `decimalPlaces`, `prefix`, `suffix`, `renderFn` (`greenRed`, `columnColor` with `colorRules`, `titleCase`, `hoverCard`, `cellOnClick`, `showCellChange`), `sparkline`, `chartDataType`, `rowGroup`, `aggFunc`, `pivot`, `hide`, `pinned`, `width`. Table keys: `chartView` (`chartType`, `xLabel`, `yLabel`, `dateLabels`: `quarter` or `year`), `columnState` and `filterModel` (the layout a new card opens with), `transpose`, `showAll`, `emptyValue`, `enableFormulas`.
 - **Click-through**: `renderFn: "cellOnClick"` with `renderFnParams: { actionType: "groupBy", groupBy: { paramName } }` writes the cell to a param of the widget, which must be declared in its `params`; give it `"show": false` to keep it off the card.
 - Prefer a `sparkline` column or `chartView` over a separate chart widget when the numbers belong to the rows.
-- **Server-side** (`aggrid-ssrm`): `POST`; each request's body is AG Grid's request (`startRow`, `endRow`, `sortModel`, `filterModel`, `rowGroupCols`, `groupKeys` and the rest), and the backend answers `{ rowData, rowCount }`. A request with no `startRow` asks for the columns.
+- **Server-side** (`aggrid-ssrm`): `POST`; each request's body is AG Grid's request (`startRow`, `endRow`, `sortModel`, `filterModel`, `rowGroupCols`, `groupKeys` and the rest), and the backend answers `{ rowData, rowCount }`. A request with no `startRow` asks for the columns. With `data["aggrid-ssrm"].table` (`trades`, or `schema.table`), the plugin's backend serves that table of the organization's SQL database instead, and the endpoint is not read.
 - **Infinite** (`aggrid-infinite`): hidden block params (`offset` and `limit`, `startRow` and `endRow`, `sort`, `order`, `filterModel`) for a `GET` endpoint, or none for a `POST` endpoint that takes `{ startRow, endRow, sortModel, filterModel }` as the body.
-- **SQL** (`aggrid-sql`): `POST`, with a `sql` (or `query`) body param; `data["aggrid-sql"].serverSide: true` pages the result on the server, with AG Grid's request in the body next to the query.
+- **SQL** (`aggrid-sql`): `POST`, with a `sql` (or `query`) body param; `data["aggrid-sql"].serverSide: true` pages the result on the server, with AG Grid's request in the body next to the query. A SQL widget with no `sql` body param, such as the card added on its own, runs its query on the organization's SQL database through the plugin's backend, which only reads.
 - **Streaming**: `data.streamEndpoint` is the WebSocket; `wsRowIdColumn` or `wsRowIdColumns` identify rows. Messages are `{ op: "snapshot" | "upsert" | "remove" }` or plain rows.
 - **File** (`aggrid-file`): the endpoint answers with the file itself (CSV, TSV, JSON, .xlsx or .parquet, named by `Content-Disposition`), or JSON that carries one.
 

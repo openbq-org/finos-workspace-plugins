@@ -70,7 +70,7 @@ def test_every_widget_follows_the_plugins_definition_and_response_schema(client)
     jsonschema = pytest.importorskip("jsonschema")
     known = handles()
     widgets = client.get("/widgets.json").json()
-    assert len(widgets) == 35
+    assert len(widgets) == 36
     assert {w["type"] for w in widgets.values()} == set(known)
     for key, widget in widgets.items():
         handle = known[widget["type"]]
@@ -421,3 +421,13 @@ def test_the_chart_type_examples_draw_real_data_on_a_real_map(client):
     lines = {f["properties"]["name"] for f in views["aggrid_chart_map_line"]["topology"]["features"] if "name" in f["properties"]}
     assert {r["route"] for r in rows["aggrid_chart_map_line"]} == lines
     assert all(-90 <= r["latitude"] <= 90 and -180 <= r["longitude"] <= 180 for r in rows["aggrid_chart_map_marker"])
+
+
+def test_the_sql_data_source_answers_the_plugin_backend_with_a_schema_rows_or_an_error(client):
+    schema = client.post("/sql", json={"sql": ""}).json()["schema"]
+    assert {t["name"] for t in schema["tables"]} == {"trades", "desks"}
+    answer = client.post("/sql", json={"sql": "SELECT COUNT(*) FROM trades"}).json()
+    assert answer["rows"] == [[len(trades.TRADES)]]
+    long_query = "SELECT COUNT(*) FROM trades WHERE " + " OR ".join(f"id = 'T{i:06d}'" for i in range(400))
+    assert len(long_query) > 4096 and client.post("/sql", json={"sql": long_query}).json()["rows"] == [[400]]
+    assert "not authorized" in client.post("/sql", json={"sql": "DROP TABLE trades"}).json()["error"]

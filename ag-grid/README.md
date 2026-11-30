@@ -2,16 +2,18 @@
 
 A Workspace widget plugin with six widgets built on [AG Grid](https://www.ag-grid.com/)
 Enterprise 34.3 and AG Charts Enterprise 12.3. Each widget handles its own widget type, and
-each one gets its rows from its widget's endpoint in `widgets.json`.
+each one gets its rows from its widget's endpoint in `widgets.json`. The server-side and SQL
+widgets can instead read the organization's SQL database through the plugin's own backend
+([The plugin's backend](#the-plugins-backend)).
 
 | Widget | Type | Row model | What it is for |
 |---|---|---|---|
 | `table` | `aggrid-table` | Client-side | The rows a backend returns, with OpenBQ's table configuration: formats, render functions, hover cards, sparklines, cell clicks and the table-to-chart view. |
-| `ssrm` | `aggrid-ssrm` | Server-side | A large table that the backend pages, sorts, filters, groups, aggregates and pivots. Each request of the grid is a POST to the endpoint. |
+| `ssrm` | `aggrid-ssrm` | Server-side | A large table that the backend pages, sorts, filters, groups, aggregates and pivots. Each request of the grid is a POST to the endpoint, or, when the definition names a `table`, a query that the plugin's backend runs on the organization's SQL database. |
 | `infinite` | `aggrid-infinite` | Infinite | A long table that loads in blocks as the user scrolls, from a backend that answers `startRow` and `endRow`, `offset` and `limit`, or the request as a POST body. |
 | `streaming` | `aggrid-streaming` | Client-side | A table kept current by a WebSocket that Workspace opens, which updates rows, inserts new ones and removes them. |
 | `file` | `aggrid-file` | Client-side | A CSV, TSV, JSON, Excel (.xlsx) or Parquet file, from the endpoint or the user's computer, as a table. |
-| `sql` | `aggrid-sql` | Client-side or server-side | A SQL editor with completion for the backend's database and `{{name}}` parameters, with the result in a grid, or paged on the server. |
+| `sql` | `aggrid-sql` | Client-side or server-side | A SQL editor with completion for the backend's database and `{{name}}` parameters, with the result in a grid, or paged on the server. Added on its own from Add widget, it runs on the organization's SQL database through the plugin's backend. |
 
 Nothing in the plugin imports Workspace code. It talks to Workspace only through the widget plugin
 contract: `plugin.json`, the AFM module in `entry.js`, traits and host commands. The same built
@@ -353,8 +355,14 @@ panel.
 
 ## The server-side widget (`aggrid-ssrm`)
 
-The widget uses AG Grid's server-side row model. Its endpoint is `POST`. The card's first answer,
-to a request with no grid keys, gives the columns:
+The widget uses AG Grid's server-side row model. When the definition names a table,
+`data["aggrid-ssrm"].table` (`trades`, or `schema.table`), the plugin's backend serves it from
+the organization's `sql` data source: the route `ssrm_columns` gives the table's columns, each
+with the filter of its kind, and `ssrm_rows` answers every block. The endpoint's answer is not
+read then. [The plugin's backend](#the-plugins-backend) says what it runs.
+
+Otherwise its endpoint is `POST`. The card's first answer, to a request with no grid keys, gives
+the columns:
 
 ```json
 { "columnDefs": [{ "field": "desk" }, { "field": "notional", "aggFunc": "sum" }], "gridOptions": {} }
@@ -496,8 +504,13 @@ The widget is standalone, so it can be added without a backend and opened on a f
 
 ## The SQL widget (`aggrid-sql`)
 
-The widget shows a SQL editor above a grid. The query is the widget's `sql` body param, so the
-endpoint is `POST`. The backend answers:
+The widget shows a SQL editor above a grid. A card added on its own from Add widget, or any card
+whose widget declares no `sql` body param, runs on the organization's `sql` data source through the
+plugin's backend: the route `sql_schema` gives the tables for the list and the completion, and
+`sql_query` runs the query, which the data source refuses unless it only reads.
+
+A backend's widget instead takes the query as its `sql` body param, so the endpoint is `POST`. The
+backend answers:
 
 ```json
 {
@@ -613,8 +626,12 @@ dist/ag-grid/0.1.0/
   assets/autocomplete.duckdb_extension.wasm  DuckDB's completion extension
   assets/json.duckdb_extension.wasm          DuckDB's JSON extension
   skills/ag-grid-widgets.md                  the agent's skill
+  backend/                                   the plugin's backend: its Python modules and requirements.txt
   licenses/<package>/                        the licence of every bundled package
 ```
+
+The build copies `backend/` without its README, its development requirements and its tests, and
+refuses any other file there, since every file of the package is part of the version's digest.
 
 The manifest's CSP adds `'wasm-unsafe-eval'` to `script-src`, to compile DuckDB's WebAssembly, and
 `blob:` to `connect-src`, where DuckDB reads that file from. The frame reaches no host.
@@ -660,7 +677,8 @@ The tests run in Node, with real grids rendered in jsdom. They cover the shared 
 widget in `table.test.mjs`, `ssrm.test.mjs`, `infinite.test.mjs`, `streaming.test.mjs` and
 `sql.test.mjs`; the SQL completion in `completion.test.mjs`; OpenBQ's table configuration in
 `ag-table-chart.test.mjs`; and the manifest in `manifest.test.mjs`. Drawing charts needs a browser;
-check them on a dashboard.
+check them on a dashboard. The plugin's backend has its own tests,
+[`backend/README.md`](backend/README.md#tests).
 
 ## Workspace version
 
@@ -669,10 +687,51 @@ The widgets ask their endpoint with the permission `core:data:query`
 the AI agent every row of its file through `copilotRows` (finos-labs/finos-workspace#142). A
 Workspace without them blocks the version when it scans it.
 
+## The plugin's backend
+
+The package carries server-side code in [`backend/`](backend/README.md), which the deployer runs
+as a plugin backend. Widgets call its routes with `core:backend:call`, and it reads one data source
+that the manifest declares, `sql`, through Workspace's broker, with the user's own access.
+
+| Route | Called by | Answers |
+|---|---|---|
+| `ssrm_columns` | the server-side widget, with `table` | The table's columns, with their type and kind (`number`, `date`, `boolean`, `text`). |
+| `ssrm_rows` | the server-side widget, with `table` and AG Grid's request | One block: the rows, `rowCount` and, in Pivot Mode, `pivotResultFields`. |
+| `sql_schema` | the SQL widget on its own | The data source's engine and tables. |
+| `sql_query` | the SQL widget on its own, with `sql` | The query's columns and rows. |
+
+`ssrm_rows` turns the request into SQL that SQLite, DuckDB and PostgreSQL all run: `LIMIT` and
+`OFFSET`, `ORDER BY` the sort model and then every column, so pages never overlap; text filters
+that ignore case, number, date and set filters, two conditions joined by `AND` or `OR`, and the
+Advanced Filter; one `GROUP BY` for the level being opened, with `sum`, `avg`, `min`, `max` and
+`count` of the value columns; and in Pivot Mode a column for each of at most 100 values of the
+pivot columns. Column names are checked against the table's own and quoted; values are written as
+escaped literals. A request that makes no sense is answered with a message the card shows.
+
+**The `sql` data source** is one of the organization's backends that runs a read-only query:
+
+- `POST /sql` with `{"sql": "<query>"}` answers `{"columns": [{"name", "type"}], "rows": [[...]]}`,
+  or `{"error": "<message>"}`;
+- `POST /sql` with an empty query answers `{"schema": {"engine", "tables": [{"name", "schema",
+  "columns": [{"name", "type"}]}]}}`.
+
+The data source decides what may run. The example backend's `POST /sql` is one: SQLite, opened
+read-only, with an authorizer that allows only reads.
+
+**To run it**, beside the plugin itself:
+
+1. Build the image from the approved package and run it with the isolation that
+   [Run a plugin backend](https://workspace.finos.org/tutorials/plugins/run-a-plugin-backend)
+   describes ([`backend/README.md`](backend/README.md#build-and-run) has the settings).
+2. List it in the API's `WIDGET_PLUGIN_BACKENDS`, as `{"ag-grid": "<its internal URL>"}`, and
+   check it with `plugin check-backend ag-grid`.
+3. In Admin, Widgets, AgGrid, choose which of the organization's backends serves `sql`, and give
+   the roles that may read it access to that backend in Roles and Access.
+
 ## The data backend
 
-The plugin has no plugin backend and no backend URL. The rows come from a data backend that runs
-on its own server, outside Workspace, which a Workspace admin or user adds under **Connections**:
+The other widgets' rows come from a data backend that runs on its own server, outside Workspace,
+which a Workspace admin or user adds under **Connections**:
 
 - The backend serves `GET /widgets.json`, declaring widgets of the six types with their
   `endpoint`, `method`, `params`, `dataKey` and configuration in `data["<type>"]`. Its endpoints
@@ -695,7 +754,9 @@ of every type on port 7800.
 3. Admin, Widgets, Deployment: Rescan, review, approve, and enable the plugin. Grant it to the
    roles that may use it. Enter the AG Grid licence key and choose the theme under the plugin's
    settings.
-4. Add the data backend under Connections, and put its widgets on a dashboard.
+4. Run the plugin's backend and map the `sql` data source, as
+   [The plugin's backend](#the-plugins-backend) describes.
+5. Add the data backend under Connections, and put its widgets on a dashboard.
 
 ## Try it on a local Workspace
 

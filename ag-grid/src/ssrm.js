@@ -163,6 +163,28 @@ export function answerOf(data) {
   };
 }
 
+export async function backendCall(experimental, route, args = {}) {
+  const [answer] = await experimental.invoke("core:backend:call", { route, args });
+  return answer;
+}
+
+export function backendColumnDefs(columns) {
+  return (Array.isArray(columns) ? columns : []).map(({ name, kind }) => ({
+    field: name,
+    headerName: headerFromField(name),
+    ...(kind === "number" ? { type: "numericColumn", filter: "agNumberColumnFilter" } : kind === "date" ? { filter: "agDateColumnFilter" } : { filter: "agTextColumnFilter" }),
+  }));
+}
+
+export function backendRows(experimental, table) {
+  return async (request) => {
+    const answer = await backendCall(experimental, "ssrm_rows", { table, request: JSON.stringify(request) });
+    if (!answer || typeof answer !== "object") return { error: "The plugin's backend did not answer." };
+    if (typeof answer.error === "string") return { error: answer.error };
+    return { rowData: answer.rows, rowCount: answer.rowCount, ...(Array.isArray(answer.pivotResultFields) ? { pivotResultFields: answer.pivotResultFields } : {}) };
+  };
+}
+
 export function createDatasource({ query, say, first = null }) {
   const fail = (params, error) => {
     say(error);
@@ -312,14 +334,36 @@ export default {
     let filterBar = null;
     let gridOptions = {};
 
+    const table = typeof definition.table === "string" && definition.table ? definition.table : null;
+
     const start = () => {
+      if (table) return;
       const data = model.get("data");
       const startColumns = api ? null : startColumnsOf(data);
       if (!startColumns) return;
       gridOptions = data.gridOptions && typeof data.gridOptions === "object" ? data.gridOptions : {};
       const rowsOnly = !Array.isArray(data.columnDefs);
       const sample = rowsOnly ? data.rowData : [];
-      const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), say, first: rowsOnly && !saved.grid ? data : null });
+      mount(startColumns, sample, createDatasource({ query: (body) => queryEndpoint(experimental, body), say, first: rowsOnly && !saved.grid ? data : null }));
+    };
+
+    const startFromBackend = async () => {
+      let answer;
+      try {
+        answer = await backendCall(experimental, "ssrm_columns", { table });
+      } catch (error) {
+        say(`The plugin's backend could not be reached: ${error instanceof Error ? error.message : String(error)}`);
+        return;
+      }
+      if (signal.aborted || api) return;
+      if (typeof answer?.error === "string") {
+        say(answer.error);
+        return;
+      }
+      mount(backendColumnDefs(answer?.columns), [], createDatasource({ query: backendRows(experimental, table), say }));
+    };
+
+    const mount = (startColumns, sample, datasource) => {
       const context = {
         actions: {
           ...clipboardActions({ experimental, tracker }),
@@ -347,7 +391,8 @@ export default {
       say("");
     };
     say("Loading the columns…");
-    start();
+    if (table) startFromBackend();
+    else start();
     model.on("change:data", start);
 
     const onTheme = () => {
