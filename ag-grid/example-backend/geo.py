@@ -26,13 +26,43 @@ def _line(topology: dict, indexes: list[int]) -> list[list[float]]:
     return points
 
 
+def _jumps(ring: list[list[float]]) -> int:
+    return sum(1 for a, b in zip(ring, ring[1:], strict=False) if abs(a[0] - b[0]) > 180)
+
+
+def _unwrap(ring: list[list[float]]) -> list[list[float]]:
+    out = [list(ring[0])]
+    for lon, lat in ring[1:]:
+        previous = out[-1][0]
+        while lon - previous > 180:
+            lon -= 360
+        while previous - lon > 180:
+            lon += 360
+        out.append([lon, lat])
+    return out
+
+
+def _clamped(ring: list[list[float]], shift: float) -> list[list[float]]:
+    return [[min(180.0, max(-180.0, round(lon + shift, DECIMALS))), lat] for lon, lat in ring]
+
+
+def _split(polygon: list[list[list[float]]]) -> list[list[list[list[float]]]]:
+    if not any(_jumps(ring) >= 2 for ring in polygon):
+        return [polygon]
+    unwrapped = [_unwrap(ring) for ring in polygon]
+    east = max(lon for ring in unwrapped for lon, _ in ring) > 180
+    return [[_clamped(ring, 0) for ring in unwrapped], [_clamped(ring, -360 if east else 360) for ring in unwrapped]]
+
+
 def _geometry(topology: dict, geometry: dict) -> dict | None:
     kind, arcs = geometry.get("type"), geometry.get("arcs")
     if kind == "Polygon":
-        return {"type": kind, "coordinates": [_line(topology, ring) for ring in arcs]}
-    if kind == "MultiPolygon":
-        return {"type": kind, "coordinates": [[_line(topology, ring) for ring in polygon] for polygon in arcs]}
-    return None
+        polygons = _split([_line(topology, ring) for ring in arcs])
+    elif kind == "MultiPolygon":
+        polygons = [part for polygon in arcs for part in _split([_line(topology, ring) for ring in polygon])]
+    else:
+        return None
+    return {"type": "Polygon", "coordinates": polygons[0]} if len(polygons) == 1 else {"type": "MultiPolygon", "coordinates": polygons}
 
 
 @cache

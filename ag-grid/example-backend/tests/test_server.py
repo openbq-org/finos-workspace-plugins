@@ -411,6 +411,11 @@ def test_the_chart_type_examples_draw_real_data_on_a_real_map(client):
     for feature in world["features"]:
         for ring in rings_of(feature["geometry"]):
             assert len(ring) >= 4 and ring[0] == ring[-1], feature["properties"]["iso3"]
+            crossings = sum(1 for a, b in zip(ring, ring[1:]) if abs(a[0] - b[0]) > 180)
+            assert crossings == 0 or (feature["properties"]["iso3"] == "ATA" and crossings == 1), feature["properties"]["iso3"]
+            assert all(-180 <= lon <= 180 for lon, _ in ring), feature["properties"]["iso3"]
+    fiji = next(f for f in world["features"] if f["properties"]["iso3"] == "FJI")
+    assert {lon > 0 for ring in rings_of(fiji["geometry"]) for lon, _ in ring} == {True, False}, "Fiji keeps its islands on both sides of 180°"
     assert {r["iso3"] for r in rows["aggrid_chart_map_shape"]} <= names
     assert views["aggrid_chart_map_shape"]["topology"] == world
     lines = {f["properties"]["name"] for f in views["aggrid_chart_map_line"]["topology"]["features"] if "name" in f["properties"]}
