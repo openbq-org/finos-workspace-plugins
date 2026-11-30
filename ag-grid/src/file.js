@@ -7,7 +7,7 @@
  */
 import { fileOfAnswer, readFile } from "./files.js";
 import { fileName } from "./names.js";
-import { createTracker, rowsOf, setLicense } from "./grid.js";
+import { createTracker, plainCell, rowsOf, setLicense } from "./grid.js";
 import { staticTableData } from "./sql.js";
 import { mountTable, tableExports } from "./table.js";
 import { TIPS } from "./tips.js";
@@ -57,11 +57,18 @@ function element(tag, className, text) {
 
 let handle = null;
 let tracker = null;
+let current = null;
+
+/** Every row of the file the widget shows, as plain JSON objects, for the AI agent's SQL table. */
+export function copilotRowsOf(read) {
+  if (!read?.rows?.length) return [];
+  return read.rows.map((row) => Object.fromEntries(read.columns.map((column) => [column, plainCell(row?.[column])])));
+}
 
 export default {
   initialize({ model }) {
     setLicense(model);
-    return tableExports(() => handle, () => tracker, model);
+    return { ...tableExports(() => handle, () => tracker, model), copilotRows: () => copilotRowsOf(current) };
   },
 
   async render({ model, el, signal, experimental }) {
@@ -98,7 +105,7 @@ export default {
     const rows = rowsModel(model);
     handle = mountTable({ model: rows, el: gridEl, signal, experimental, tracker, saved, tips: TIPS.file });
 
-    let current = null;
+    current = null;
     let source = null;
     const readAsset = async (path) => {
       const [, [bytes]] = await experimental.invoke("core:asset:read", { path }, { timeout: 60_000, signal });
@@ -215,6 +222,7 @@ export default {
       root.removeEventListener("dragleave", onDragLeave);
       root.removeEventListener("drop", onDrop);
       handle = null;
+      current = null;
     });
 
     if (model.get("data") === undefined || model.get("data") === null) say("Open a .csv, .tsv, .json, .xlsx or .parquet file, or drop one here.");

@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { experimental, liveApi, makeModel, mount, notifications, settle } from "./dom.mjs";
 import { workbook } from "./xlsx.mjs";
-import plugin, { fileResult } from "../src/file.js";
+import plugin, { copilotRowsOf, fileResult } from "../src/file.js";
 
 async function render(values) {
   const model = makeModel(values);
@@ -102,4 +102,21 @@ test("a file answer from the host, raw or a JSON file that carries a file, shows
     wrapped.abort.abort();
     await settle(50);
   }
+});
+
+test("the AI agent gets every row read from the file, as plain JSON, not the file", async () => {
+  const at = new Date("2026-11-26T00:00:00Z");
+  assert.deepEqual(copilotRowsOf(null), []);
+  assert.deepEqual(copilotRowsOf({ columns: ["desk", "qty", "at"], rows: [{ desk: "FX", qty: 3, at }, { desk: "Rates" }] }), [
+    { desk: "FX", qty: 3, at: at.toISOString() },
+    { desk: "Rates", qty: null, at: null },
+  ]);
+  const { abort, exposed } = await render({ data: { file: { name: "trades.csv", mime: "text/csv", base64: base64(new TextEncoder().encode("desk,qty\nFX,3\nRates,4\n")) } } });
+  try {
+    assert.deepEqual(exposed.copilotRows(), [{ desk: "FX", qty: 3 }, { desk: "Rates", qty: 4 }]);
+  } finally {
+    abort.abort();
+    await settle(50);
+  }
+  assert.deepEqual(exposed.copilotRows(), [], "no rows once the card is gone");
 });

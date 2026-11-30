@@ -103,7 +103,24 @@ export function answerOf(data) {
   };
 }
 
-export function createDatasource({ model, channel, say, signal, timeoutMs = ANSWER_TIMEOUT_MS, graceMs = REFUSAL_GRACE_MS, first = null }) {
+export const NO_REQUEST_ROUTE = `The widget declares no ${STATE_PARAM} body parameter in widgets.json, and the host cannot query its endpoint (core:data:query).`;
+
+/**
+ * A query through the host's `core:data:query`: the keys of `body` join the widget's own POST body,
+ * and the promise resolves to the endpoint's JSON. Null when the host gives no commands.
+ */
+export function hostQuery(experimental, { signal, timeoutMs = ANSWER_TIMEOUT_MS } = {}) {
+  if (!experimental?.invoke) return null;
+  return (body) => experimental.invoke("core:data:query", { body }, { signal, timeout: timeoutMs }).then(([value]) => value);
+}
+
+/**
+ * The grid's server-side datasource. A widget that declares the `gridState` body param sends each
+ * request as that param's text, and the answer comes back as the card's data. A widget without it
+ * sends each request through `query` (the host's `core:data:query`), its keys at the top of the
+ * widget's POST body, as a backend written for AG Grid's request expects.
+ */
+export function createDatasource({ model, channel, say, signal, query = null, timeoutMs = ANSWER_TIMEOUT_MS, graceMs = REFUSAL_GRACE_MS, first = null }) {
   const requests = createParamRequests({ model, signal, timeoutMs, graceMs });
   const fail = (params, error) => {
     say(error);
@@ -121,7 +138,18 @@ export function createDatasource({ model, channel, say, signal, timeoutMs = ANSW
           return;
         }
       }
-      if (!channel.declared) return fail(params, `The widget declares no ${STATE_PARAM} body parameter in widgets.json.`);
+      if (!channel.declared) {
+        if (!query) return fail(params, NO_REQUEST_ROUTE);
+        query({ event: { type: "getRows" }, ...params.request })
+          .then(answerOf, (error) => ({ error: `The query failed: ${error instanceof Error ? error.message : String(error)}` }))
+          .then((answer) => {
+            if (signal.aborted) return;
+            if (answer.error) return fail(params, answer.error);
+            say("");
+            params.success(answer.success);
+          });
+        return;
+      }
       const next = channel.next({ event: { type: "getRows" }, ...params.request });
       if (next.error) return fail(params, next.error);
       requests
@@ -261,6 +289,8 @@ export default {
     let chartView = null;
 
     const channel = createStateChannel(model);
+    const query = hostQuery(experimental, { signal });
+    const routed = () => channel.declared || Boolean(query);
     const saved = model.get("state") || {};
     const tracker = createTracker(model, { grid: saved.grid ?? null, chartView: saved.chartView ?? null, agentPrompt: null });
     let detach = () => {};
@@ -276,7 +306,7 @@ export default {
       gridOptions = data.gridOptions && typeof data.gridOptions === "object" ? data.gridOptions : {};
       const rowsOnly = !Array.isArray(data.columnDefs);
       const sample = rowsOnly ? data.rowData : [];
-      const datasource = createDatasource({ model, channel, say, signal, first: rowsOnly && !saved.grid ? data : null });
+      const datasource = createDatasource({ model, channel, say, signal, query, first: rowsOnly && !saved.grid ? data : null });
       const context = { actions: clipboardActions({ experimental, tracker }) };
       api = createGrid(gridEl, optionsFor({ model, definition, columnDefs: compactColumnDefs(withExpressions(startColumns, sample, { cellExpressions: cellExpressionsOf(gridOptions, definition) }), sample), gridOptions, datasource, initialState: saved.grid, context }));
       const resize = () => api && !api.isDestroyed() && api.autoSizeAllColumns();
@@ -297,9 +327,9 @@ export default {
           tracker.persist();
         },
       });
-      if (channel.declared) say("");
+      if (routed()) say("");
     };
-    if (!channel.declared) say(`The widget declares no ${STATE_PARAM} body parameter in widgets.json.`);
+    if (!routed()) say(NO_REQUEST_ROUTE);
     else say("Loading the columns…");
     start();
     model.on("change:data", start);

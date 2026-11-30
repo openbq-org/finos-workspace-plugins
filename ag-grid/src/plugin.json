@@ -1896,7 +1896,7 @@
             "type": "aggrid-ssrm",
             "response": {
               "accepts": "json",
-              "description": "{ columnDefs, gridOptions } for the columns, and { rowData, rowCount, pivotResultFields, seq } for the request in the gridState body param. The endpoint is POST."
+              "description": "{ columnDefs, gridOptions } for the columns, and { rowData, rowCount, pivotResultFields, seq } for each request: the gridState body param's text, or, for a widget without that param, the request's keys at the top of the body through core:data:query. The endpoint is POST."
             },
             "definition": {
               "type": "object",
@@ -2030,6 +2030,7 @@
         "permissions": [
           "core:data:read",
           "core:data:stream",
+          "core:data:query",
           "core:params:write",
           "core:copilot:context",
           "core:state:write",

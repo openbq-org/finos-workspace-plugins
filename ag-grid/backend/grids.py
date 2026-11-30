@@ -64,11 +64,10 @@ WIDGETS = {
     ),
     "aggrid_ssrm_body": widget(
         "Trades, server-side (request in the body)",
-        "aggrid-ssrm for a backend that takes the grid's request as the whole body: the gridState param has bodyRoot, so startRow, sortModel and the rest arrive at the top of the body",
+        "aggrid-ssrm for a backend that takes the grid's request as the body: the widget declares no gridState param, so the plugin sends each request through core:data:query and startRow, sortModel and the rest arrive at the top of the body",
         "aggrid-ssrm",
         "/ag-grid/trades/ssrm-body",
         method="POST",
-        params=[{**STATE_PARAM, "bodyRoot": True}],
         data={"aggrid-ssrm": {"pageSize": 50, "wsRowIdColumn": "id"}},
         gridData={"w": 40, "h": 24},
     ),

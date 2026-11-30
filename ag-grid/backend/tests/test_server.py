@@ -82,6 +82,12 @@ def test_widgets_that_post_their_state_declare_it_as_a_hidden_body_param(client)
     assert widgets["aggrid_sql"]["params"][0]["paramName"] == "sql"
 
 
+def test_the_body_widget_declares_no_grid_state_so_the_plugin_queries_through_the_host(client):
+    widget = client.get("/widgets.json").json()["aggrid_ssrm_body"]
+    assert widget["method"] == "POST"
+    assert not widget.get("params"), "core:data:query refuses a key that names a body param of the widget"
+
+
 def test_the_cell_click_pair_shares_the_symbol(client):
     widgets = client.get("/widgets.json").json()
     clicks = widgets["ag_table_chart_cell_click"]["data"]["aggrid-table"]["columnsDefs"][0]["renderFnParams"]["groupBy"]["paramName"]

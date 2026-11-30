@@ -89,9 +89,9 @@ async def trades_ssrm(request: Request) -> JSONResponse:
 
 
 async def trades_ssrm_body(request: Request) -> JSONResponse:
-    """The same trades for a backend that takes the grid's request as the whole body: the widget
-    declares its gridState param with "bodyRoot": true, so startRow, sortModel and the rest arrive
-    at the top of the body. An empty body asks for the columns."""
+    """The same trades for a backend that takes the grid's request as the body: the widget declares
+    no gridState param, so the plugin sends each request through core:data:query, and startRow,
+    sortModel and the rest arrive at the top of the body. An empty body asks for the columns."""
     state: dict = {}
     try:
         state = await body_of(request)

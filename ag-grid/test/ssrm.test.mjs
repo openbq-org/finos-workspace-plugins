@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { liveApi, makeModel, mount, settle } from "./dom.mjs";
 import { STATE_PARAM } from "../src/grid.js";
-import plugin, { answerOf, createDatasource, optionsFor, PIVOT_SEPARATOR, ssrmRowId } from "../src/ssrm.js";
+import plugin, { answerOf, createDatasource, hostQuery, NO_REQUEST_ROUTE, optionsFor, PIVOT_SEPARATOR, ssrmRowId } from "../src/ssrm.js";
 
 const columnDefs = [{ field: "id" }, { field: "desk", filter: "agTextColumnFilter" }, { field: "qty", type: "numericColumn" }];
 const rows = Array.from({ length: 250 }, (_, i) => ({ id: `T${i}`, desk: ["FX", "Rates"][i % 2], qty: i }));
@@ -236,6 +236,79 @@ test("the server-side chart view charts the current page, follows the page, and 
     api.addCellRange({ rowStartIndex: 50, rowEndIndex: 51, columns: ["id", "qty"] });
     const names = contextMenuItems({ api, context: api.getGridOption("context"), defaultItems: [] }).map((i) => i.name ?? i);
     assert.deepEqual(names, ["separator", "Ask the AI agent about these cells", "Copy loaded rows"]);
+  } finally {
+    abort.abort();
+    await settle(50);
+  }
+});
+
+test("a widget without the gridState param asks for each block through core:data:query", async () => {
+  const model = makeModel({ data: { columnDefs }, params: {} });
+  const { createStateChannel } = await import("../src/grid.js");
+  const sent = [];
+  const query = async (body) => {
+    sent.push(body);
+    return backend(body);
+  };
+  const got = [];
+  const source = createDatasource({ model, channel: createStateChannel(model), say: () => {}, signal: new AbortController().signal, query });
+  source.getRows({ request: { startRow: 100, endRow: 110, sortModel: [] }, success: (s) => got.push(s), fail: () => got.push("fail") });
+  await settle(0);
+  assert.deepEqual(sent, [{ event: { type: "getRows" }, startRow: 100, endRow: 110, sortModel: [] }]);
+  assert.equal(got.length, 1);
+  assert.deepEqual(got[0].rowData.map((r) => r.id), rows.slice(100, 110).map((r) => r.id));
+  assert.equal(got[0].rowCount, rows.length);
+  assert.deepEqual(model.values.params, {}, "the user's params are untouched");
+});
+
+test("a refused or failed query fails the block in words, and no route at all says so", async () => {
+  const model = makeModel({ data: { columnDefs }, params: {} });
+  const { createStateChannel } = await import("../src/grid.js");
+  const strip = [];
+  const failures = [];
+  const params = (request) => ({ request, success: () => failures.push("ok"), fail: () => failures.push("fail") });
+  const signal = new AbortController().signal;
+  const refusing = async () => {
+    throw new Error("gridState is a param of the widget, which the user sets");
+  };
+  createDatasource({ model, channel: createStateChannel(model), say: (t) => strip.push(t), signal, query: refusing }).getRows(params({ startRow: 0, endRow: 10 }));
+  await settle(0);
+  assert.match(strip.at(-1), /The query failed: gridState is a param/);
+  createDatasource({ model, channel: createStateChannel(model), say: (t) => strip.push(t), signal, query: async () => ({ error: "Unknown column nope" }) }).getRows(params({ startRow: 0, endRow: 10 }));
+  await settle(0);
+  assert.equal(strip.at(-1), "Unknown column nope");
+  createDatasource({ model, channel: createStateChannel(model), say: (t) => strip.push(t), signal }).getRows(params({}));
+  assert.equal(strip.at(-1), NO_REQUEST_ROUTE);
+  assert.deepEqual(failures, ["fail", "fail", "fail"]);
+});
+
+test("hostQuery sends core:data:query with the body and resolves to the answer", async () => {
+  assert.equal(hostQuery(undefined), null);
+  const calls = [];
+  const query = hostQuery({ async invoke(name, message, options) {
+    calls.push([name, message, options.timeout]);
+    return [{ rowData: [], rowCount: 0 }, []];
+  } });
+  assert.deepEqual(await query({ startRow: 0 }), { rowData: [], rowCount: 0 });
+  assert.deepEqual(calls, [["core:data:query", { body: { startRow: 0 } }, 35_000]]);
+});
+
+test("the server-side widget without gridState loads its blocks through the host's query", async () => {
+  const model = makeModel({ data: { columnDefs }, params: {} });
+  const calls = [];
+  const experimental = { async invoke(name, message) {
+    calls.push(name);
+    return name === "core:data:query" ? [backend(message.body), []] : [{}, []];
+  } };
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental });
+  await settle(300);
+  try {
+    assert.doesNotMatch(el.querySelector(".ag-strip").textContent, /declares no gridState/);
+    assert.ok(calls.includes("core:data:query"));
+    const api = await liveApi(el);
+    assert.ok(api.getDisplayedRowCount() > 0);
   } finally {
     abort.abort();
     await settle(50);
