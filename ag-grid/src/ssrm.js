@@ -325,6 +325,7 @@ export default {
           ...clipboardActions({ experimental, tracker }),
           groupBy: (...args) => writeGroupedParam({ model, experimental, tracker }, ...args),
         },
+        chartView: definition.chartView ?? {},
       };
       const columns = withGroupedParamColumns(startColumns, definition.columnsDefs);
       const columnDefs = compactColumnDefs(withExpressions(columns, sample, { cellExpressions: cellExpressionsOf(gridOptions, definition) }), sample);

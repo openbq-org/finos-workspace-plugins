@@ -106,7 +106,16 @@ package serves FINOS Workspace and BQ Workspace.
   pyramid) and combination (column and line, area and column). The chart has the plugin's look,
   and the custom combination is chosen in the chart's own settings, as in AG Grid. A type that
   needs more number columns than the selection has is greyed out (scatter two, bubble three), and
-  a selection of more than 200,000 cells is refused.
+  a selection of more than 200,000 cells is refused. The item also lists the charts that AG Charts
+  Enterprise draws and AG Grid's integrated charts do not: financial (candlestick, OHLC), flow
+  (sankey, chord), gauge (radial, linear) and map (map shape, map line, map marker). The plugin
+  draws these itself in a window over the grid, from the selected cells, and closes it with its
+  Close button or Escape. Each takes its columns by name or by kind: a date or category column
+  and `open`, `high`, `low` and `close` numbers; `from` and `to` texts and a `size` number; one
+  number for a gauge, whose scale runs from 0 (or the lowest value) to the highest; a feature name
+  and a value for a map shape or line, or `latitude` and `longitude` for markers. A map needs the
+  widget's `chartView.topology`. A type the selection cannot fill is greyed out, with what it
+  needs as its tooltip.
 - **Chart settings.** The table and streaming widgets' `chartNavigator`, `chartMiniChart` (a range
   selector under cartesian charts, with or without a small copy of the chart; unset follows the
   widget's `chartView`) and `chartDistinctColors` (one colour per category for one series of
@@ -294,7 +303,7 @@ grouping, pivot, aggregation or `showCellChange`.
 | `calculatedExpression` | The column's value as an expression over its row, as under [Expressions](#expressions). |
 | `showAll` | Default `true`: fields the rows have and `columnsDefs` does not are shown after the declared ones. `false` shows only `columnsDefs`. |
 | `transpose` | One row per column and one column per row, headed by the first column's values. Each cell keeps its column's format and colours. |
-| `enableCharts`, `chartView` (`enabled`, `chartType`, `cellRangeCols`, `ignoreCellRange`, `chartNavigatorEnabled`, `chartMiniChartEnabled`, `xLabel`, `yLabel`, `dateLabels`) | The card's Chart toggle and an integrated chart linked to the rows, of any chart type of AG Grid 34, including `stackedLine`, `normalizedLine`, `funnel`, `coneFunnel` and `pyramid`. The chart a user arranges is saved with the dashboard and restored, unless `ignoreCellRange`. `xLabel` and `yLabel` title the category and number axes; `dateLabels` shows dates as `quarter` (Q3 2024) or `year` (FY 2024). Number axes show short numbers (45B), and cartesian charts zoom. In pivot mode the view is a pivot chart; a transposed table charts its rows of numbers. A line or area of a single row is drawn as columns. A series tooltip heads with the category
+| `enableCharts`, `chartView` (`enabled`, `chartType`, `cellRangeCols`, `ignoreCellRange`, `chartNavigatorEnabled`, `chartMiniChartEnabled`, `xLabel`, `yLabel`, `dateLabels`, `topology`, `topologyIdKey`) | The card's Chart toggle and a chart linked to the rows: an integrated chart of any chart type of AG Grid 34, including `stackedLine`, `normalizedLine`, `funnel`, `coneFunnel` and `pyramid`, or a chart of AG Charts Enterprise that AG Grid does not integrate: `candlestick`, `ohlc`, `sankey`, `chord`, `radialGauge`, `linearGauge`, `mapShape`, `mapLine` and `mapMarker`. These take their columns from `cellRangeCols[chartType]` in a fixed order (candlestick and ohlc: date, open, high, low, close; sankey and chord: from, to, size; gauges: the value; mapShape: feature name and colour value; mapLine: feature name and width value; mapMarker: latitude, longitude and size), or else by name and kind as the context menu does. A map chart draws `topology`, a GeoJSON FeatureCollection, as its background and matches the rows to the features by the property `topologyIdKey` names (`name` by default). The chart is drawn again over the rows the grid shows when it changes, and its download and *Add chart as widget* work as for the others. The chart a user arranges is saved with the dashboard and restored, unless `ignoreCellRange`. `xLabel` and `yLabel` title the category and number axes; `dateLabels` shows dates as `quarter` (Q3 2024) or `year` (FY 2024). Number axes show short numbers (45B), and cartesian charts zoom. In pivot mode the view is a pivot chart; a transposed table charts its rows of numbers. A line or area of a single row is drawn as columns. A series tooltip heads with the category
 (a fiscal period with `dateLabels`) and shows the value in full, with thousands separators. While the table has no number column, the Chart toggle says so and goes back off, and a `cellRangeCols` list that names no column is reported. A series column of texts such as `$1.2M`, `(300)` or `12.5%` charts, sorts and filters as numbers and shows as written. `enableCharts: false` turns charting off. |
 | `enableAdvanced` | `true` opens the Columns panel; `false` hides the side bar. |
 | `emptyValue` | The text of an empty cell, such as `-`. Empty by default. |

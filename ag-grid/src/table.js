@@ -1,3 +1,4 @@
+import { isMap } from "./ag-table-chart/agCharts.js";
 import { canChart, createChartView } from "./ag-table-chart/chartView.js";
 import { agTableChartColumnDefs, changeTrackedColumns, transpose, truncationCheck } from "./ag-table-chart/columns.js";
 import { mountFilterBar } from "./filterBar.js";
@@ -102,6 +103,14 @@ export function chartWidgetData(api, chartModel) {
     return { field: colId.slice(0, 100), headerName: String(api.getDisplayNameForColumn(column, "header") || colId).slice(0, 100), chartDataType: i === 0 ? "category" : "series" };
   });
   return { data: { columnDefs, rowData, chartView: { enabled: true, chartType: chartModel.chartType } }, truncated: last - first + 1 > MAX_CHART_WIDGET_ROWS };
+}
+
+export function standaloneChartView(chartType, columnDefs, chartView = {}) {
+  return {
+    cellRangeCols: { [chartType]: columnDefs.map((c) => c.field) },
+    ...(isMap(chartType) && chartView.topology ? { topology: chartView.topology } : {}),
+    ...(isMap(chartType) && chartView.topologyIdKey ? { topologyIdKey: chartView.topologyIdKey } : {}),
+  };
 }
 
 /**
@@ -323,6 +332,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     abbreviate: settings.abbreviate,
     isTruncated: null,
     actions,
+    chartView: table.chartView ?? {},
     changes: new Map(),
     deltas: new Map(),
   };
@@ -425,18 +435,22 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   model.on("change:config", onChartSetting);
 
   const downloadChart = async () => {
-    let chartIds = [];
-    try {
-      chartIds = (api.getChartModels?.() ?? []).map((m) => m.chartId);
-    } catch {
-      chartIds = [];
+    let url = null;
+    if (chartView?.isOpen && chartView.standalone) url = await chartView.imageDataURL();
+    else {
+      let chartIds = [];
+      try {
+        chartIds = (api.getChartModels?.() ?? []).map((m) => m.chartId);
+      } catch {
+        chartIds = [];
+      }
+      const chartId = chartToDownload(chartIds, chartView);
+      if (!chartId) {
+        notify("info", chartView ? "Open the chart first, then download it." : "Chart a range of cells first: select cells, right-click or Control-click them, choose Chart Range, then download it.");
+        return;
+      }
+      url = api.getChartImageDataURL({ chartId, fileFormat: "image/png" });
     }
-    const chartId = chartToDownload(chartIds, chartView);
-    if (!chartId) {
-      notify("info", chartView ? "Open the chart first, then download it." : "Chart a range of cells first: select cells, right-click or Control-click them, choose Chart Range, then download it.");
-      return;
-    }
-    const url = api.getChartImageDataURL({ chartId, fileFormat: "image/png" });
     const bytes = url ? await onBackground(url, backgroundOf(el, (model.get("theme") || {}).mode)) : null;
     if (!bytes?.byteLength) {
       notify("warning", "The chart could not be drawn as an image.");
@@ -451,8 +465,9 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     } catch {
       models = [];
     }
+    const own = chartView?.isOpen ? chartView.standalone : null;
     const chartId = chartToDownload(models.map((m) => m.chartId), chartView);
-    const chartModel = models.find((m) => m.chartId === chartId);
+    const chartModel = own ? { chartType: own.chartType, cellRange: { columns: own.columns.filter(Boolean) } } : models.find((m) => m.chartId === chartId);
     if (!chartModel) {
       notify("info", "Open the chart first, or chart a range of cells, then add it as a widget.");
       return;
@@ -462,6 +477,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
       notify("info", "The chart has no columns to add.");
       return;
     }
+    if (own) made.data.chartView = { ...made.data.chartView, ...standaloneChartView(own.chartType, made.data.columnDefs, table.chartView) };
     await invoke("core:dashboard:add-widget", { widget: "table", data: made.data, name: chartName(made.data.columnDefs) });
     if (made.truncated) notify("info", `The new widget holds the first ${MAX_CHART_WIDGET_ROWS.toLocaleString("en-US")} rows of the chart.`);
   };

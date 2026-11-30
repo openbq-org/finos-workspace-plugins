@@ -76,13 +76,21 @@ test("the context menu's Chart item: every chart type AG Grid charts a range wit
   const item = chartMenuItem(api);
   assert.equal(item.name, "Chart");
   assert.equal(item.disabled, false);
-  const offered = item.subMenu.flatMap((group) => group.subMenu ?? [group]).map((entry) => {
+  const drawnByAgCharts = ["Financial", "Flow", "Gauge", "Map"];
+  const offered = item.subMenu.filter((group) => !drawnByAgCharts.includes(group.name)).flatMap((group) => group.subMenu ?? [group]).map((entry) => {
     entry.action();
     return api.created.pop().chartType;
   });
   const aliasesAndSettingsOnly = ["column", "bar", "doughnut", "customCombo"];
   assert.deepEqual(offered.toSorted(), CHART_TYPES.filter((type) => !aliasesAndSettingsOnly.includes(type)).toSorted());
-  assert.deepEqual(item.subMenu.map((group) => group.name), ["Column", "Bar", "Line", "Area", "Pie", "Scatter", "Polar", "Statistical", "Hierarchical", "Specialized", "Funnel", "Combination"]);
+  assert.deepEqual(item.subMenu.map((group) => group.name), ["Column", "Bar", "Line", "Area", "Pie", "Scatter", "Polar", "Statistical", "Hierarchical", "Specialized", "Funnel", "Combination", ...drawnByAgCharts]);
+  const agChartsItems = item.subMenu.filter((group) => drawnByAgCharts.includes(group.name)).flatMap((group) => group.subMenu);
+  assert.deepEqual(agChartsItems.map((entry) => entry.name), ["Candlestick", "OHLC", "Sankey", "Chord", "Radial gauge", "Linear gauge", "Map shape", "Map line", "Map marker"]);
+  const state = Object.fromEntries(agChartsItems.map((entry) => [entry.name, entry.disabled ? entry.tooltip : "on"]));
+  assert.match(state.Candlestick, /open, high, low and close in the selection/);
+  assert.match(state.Sankey, /two text columns/);
+  assert.equal(state["Radial gauge"], "on");
+  assert.match(state["Map shape"], /chartView\.topology/);
   const scatter = item.subMenu.find((i) => i.name === "Scatter").subMenu.find((i) => i.name === "Scatter");
   assert.equal(scatter.disabled, true, "scatter needs two number columns");
   const grouped = item.subMenu.find((i) => i.name === "Column").subMenu[0];

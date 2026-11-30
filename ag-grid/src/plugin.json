@@ -1361,7 +1361,16 @@
                         "normalizedLine",
                         "funnel",
                         "coneFunnel",
-                        "pyramid"
+                        "pyramid",
+                        "candlestick",
+                        "ohlc",
+                        "sankey",
+                        "chord",
+                        "radialGauge",
+                        "linearGauge",
+                        "mapShape",
+                        "mapLine",
+                        "mapMarker"
                       ],
                       "description": "The chart type, any of AG Grid 34's. column and bar are grouped columns and bars. A line or an area of a single row is drawn as columns."
                     },
@@ -1376,7 +1385,7 @@
                         },
                         "description": "The column ids, the category first."
                       },
-                      "description": "Per chart type, the columns the chart starts with, the category first. A list that names no column of the table is reported, and the chart uses the default columns: the category, then the series."
+                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
                     },
                     "ignoreCellRange": {
                       "type": "boolean",
@@ -1408,6 +1417,48 @@
                         "year"
                       ],
                       "description": "Dates on the category axis as dates, as quarters (Q3 2024) or as fiscal years (FY 2024)."
+                    },
+                    "topology": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "features"
+                      ],
+                      "description": "The map of mapShape, mapLine and mapMarker charts: a GeoJSON FeatureCollection, drawn as the chart's background. The rows of mapShape and mapLine charts name its features by the property topologyIdKey names.",
+                      "properties": {
+                        "type": {
+                          "const": "FeatureCollection",
+                          "description": "Always FeatureCollection."
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "The map's name, as GeoJSON exports often carry it."
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The bounding box, as GeoJSON gives it."
+                        },
+                        "features": {
+                          "type": "array",
+                          "maxItems": 20000,
+                          "items": {
+                            "$ref": "#/$defs/geoFeature"
+                          },
+                          "description": "The map's features: regions, lines and points."
+                        }
+                      }
+                    },
+                    "topologyIdKey": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "description": "The feature property that holds a feature's name, which the rows of mapShape and mapLine charts give. name by default."
                     }
                   },
                   "description": "The chart of the rows that the card's Chart toggle switches to, linked to the table. The table and the chart each keep their state, and the chart the user arranges is saved with the card."
@@ -1855,6 +1906,143 @@
                     "description": "One column's filter, keyed by its column id."
                   },
                   "description": "An AG Grid filter model keyed by column."
+                },
+                "geoPosition": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "A position: longitude, latitude and an optional height."
+                },
+                "geoLine": {
+                  "type": "array",
+                  "maxItems": 200000,
+                  "items": {
+                    "$ref": "#/$defs/geoPosition"
+                  },
+                  "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
+                },
+                "geoLines": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "$ref": "#/$defs/geoLine"
+                  },
+                  "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
+                },
+                "geoPolygons": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "$ref": "#/$defs/geoLines"
+                  },
+                  "description": "A list of polygons: a multi-polygon."
+                },
+                "geoFeature": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type",
+                    "geometry"
+                  ],
+                  "description": "A GeoJSON Feature of the map.",
+                  "properties": {
+                    "type": {
+                      "const": "Feature",
+                      "description": "Always Feature."
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "description": "The feature's id."
+                    },
+                    "bbox": {
+                      "type": "array",
+                      "minItems": 4,
+                      "maxItems": 6,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "The bounding box, as GeoJSON gives it."
+                    },
+                    "properties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ],
+                        "description": "A property value of the feature."
+                      },
+                      "description": "The feature's properties. The one topologyIdKey names holds the feature's name, which the rows give."
+                    },
+                    "geometry": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "coordinates"
+                      ],
+                      "description": "The feature's shape.",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "Point",
+                            "MultiPoint",
+                            "LineString",
+                            "MultiLineString",
+                            "Polygon",
+                            "MultiPolygon"
+                          ],
+                          "description": "The kind of shape."
+                        },
+                        "coordinates": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/$defs/geoPosition"
+                            },
+                            {
+                              "$ref": "#/$defs/geoLine"
+                            },
+                            {
+                              "$ref": "#/$defs/geoLines"
+                            },
+                            {
+                              "$ref": "#/$defs/geoPolygons"
+                            }
+                          ],
+                          "description": "Longitude and latitude positions: one for a point, a list for a line or a multi-point, lists of lists for a polygon or a multi-line, and one more level for a multi-polygon."
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The bounding box, as GeoJSON gives it."
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2122,7 +2310,13 @@
                       "normalizedLine",
                       "funnel",
                       "coneFunnel",
-                      "pyramid"
+                      "pyramid",
+                      "candlestick",
+                      "ohlc",
+                      "sankey",
+                      "chord",
+                      "radialGauge",
+                      "linearGauge"
                     ]
                   }
                 }
@@ -2504,7 +2698,16 @@
                         "normalizedLine",
                         "funnel",
                         "coneFunnel",
-                        "pyramid"
+                        "pyramid",
+                        "candlestick",
+                        "ohlc",
+                        "sankey",
+                        "chord",
+                        "radialGauge",
+                        "linearGauge",
+                        "mapShape",
+                        "mapLine",
+                        "mapMarker"
                       ],
                       "description": "The chart type, any of AG Grid 34's. column and bar are grouped columns and bars. A line or an area of a single row is drawn as columns."
                     },
@@ -2519,7 +2722,7 @@
                         },
                         "description": "The column ids, the category first."
                       },
-                      "description": "Per chart type, the columns the chart starts with, the category first. A list that names no column of the table is reported, and the chart uses the default columns: the category, then the series."
+                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
                     },
                     "ignoreCellRange": {
                       "type": "boolean",
@@ -2551,9 +2754,188 @@
                         "year"
                       ],
                       "description": "Dates on the category axis as dates, as quarters (Q3 2024) or as fiscal years (FY 2024)."
+                    },
+                    "topology": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "features"
+                      ],
+                      "description": "The map of mapShape, mapLine and mapMarker charts: a GeoJSON FeatureCollection, drawn as the chart's background. The rows of mapShape and mapLine charts name its features by the property topologyIdKey names.",
+                      "properties": {
+                        "type": {
+                          "const": "FeatureCollection",
+                          "description": "Always FeatureCollection."
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "The map's name, as GeoJSON exports often carry it."
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The bounding box, as GeoJSON gives it."
+                        },
+                        "features": {
+                          "type": "array",
+                          "maxItems": 20000,
+                          "items": {
+                            "$ref": "#/$defs/geoFeature"
+                          },
+                          "description": "The map's features: regions, lines and points."
+                        }
+                      }
+                    },
+                    "topologyIdKey": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "description": "The feature property that holds a feature's name, which the rows of mapShape and mapLine charts give. name by default."
                     }
                   },
                   "description": "The chart of the rows that the card's Chart toggle switches to, linked to the table. The table and the chart each keep their state, and the chart the user arranges is saved with the card."
+                },
+                "geoPosition": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "A position: longitude, latitude and an optional height."
+                },
+                "geoLine": {
+                  "type": "array",
+                  "maxItems": 200000,
+                  "items": {
+                    "$ref": "#/$defs/geoPosition"
+                  },
+                  "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
+                },
+                "geoLines": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "$ref": "#/$defs/geoLine"
+                  },
+                  "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
+                },
+                "geoPolygons": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "$ref": "#/$defs/geoLines"
+                  },
+                  "description": "A list of polygons: a multi-polygon."
+                },
+                "geoFeature": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type",
+                    "geometry"
+                  ],
+                  "description": "A GeoJSON Feature of the map.",
+                  "properties": {
+                    "type": {
+                      "const": "Feature",
+                      "description": "Always Feature."
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "description": "The feature's id."
+                    },
+                    "bbox": {
+                      "type": "array",
+                      "minItems": 4,
+                      "maxItems": 6,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "The bounding box, as GeoJSON gives it."
+                    },
+                    "properties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ],
+                        "description": "A property value of the feature."
+                      },
+                      "description": "The feature's properties. The one topologyIdKey names holds the feature's name, which the rows give."
+                    },
+                    "geometry": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "coordinates"
+                      ],
+                      "description": "The feature's shape.",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "Point",
+                            "MultiPoint",
+                            "LineString",
+                            "MultiLineString",
+                            "Polygon",
+                            "MultiPolygon"
+                          ],
+                          "description": "The kind of shape."
+                        },
+                        "coordinates": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/$defs/geoPosition"
+                            },
+                            {
+                              "$ref": "#/$defs/geoLine"
+                            },
+                            {
+                              "$ref": "#/$defs/geoLines"
+                            },
+                            {
+                              "$ref": "#/$defs/geoPolygons"
+                            }
+                          ],
+                          "description": "Longitude and latitude positions: one for a point, a list for a line or a multi-point, lists of lists for a polygon or a multi-line, and one more level for a multi-polygon."
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The bounding box, as GeoJSON gives it."
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5013,7 +5395,16 @@
                         "normalizedLine",
                         "funnel",
                         "coneFunnel",
-                        "pyramid"
+                        "pyramid",
+                        "candlestick",
+                        "ohlc",
+                        "sankey",
+                        "chord",
+                        "radialGauge",
+                        "linearGauge",
+                        "mapShape",
+                        "mapLine",
+                        "mapMarker"
                       ],
                       "description": "The chart type, any of AG Grid 34's. column and bar are grouped columns and bars. A line or an area of a single row is drawn as columns."
                     },
@@ -5028,7 +5419,7 @@
                         },
                         "description": "The column ids, the category first."
                       },
-                      "description": "Per chart type, the columns the chart starts with, the category first. A list that names no column of the table is reported, and the chart uses the default columns: the category, then the series."
+                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
                     },
                     "ignoreCellRange": {
                       "type": "boolean",
@@ -5060,6 +5451,48 @@
                         "year"
                       ],
                       "description": "Dates on the category axis as dates, as quarters (Q3 2024) or as fiscal years (FY 2024)."
+                    },
+                    "topology": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "features"
+                      ],
+                      "description": "The map of mapShape, mapLine and mapMarker charts: a GeoJSON FeatureCollection, drawn as the chart's background. The rows of mapShape and mapLine charts name its features by the property topologyIdKey names.",
+                      "properties": {
+                        "type": {
+                          "const": "FeatureCollection",
+                          "description": "Always FeatureCollection."
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "The map's name, as GeoJSON exports often carry it."
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The bounding box, as GeoJSON gives it."
+                        },
+                        "features": {
+                          "type": "array",
+                          "maxItems": 20000,
+                          "items": {
+                            "$ref": "#/$defs/geoFeature"
+                          },
+                          "description": "The map's features: regions, lines and points."
+                        }
+                      }
+                    },
+                    "topologyIdKey": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "description": "The feature property that holds a feature's name, which the rows of mapShape and mapLine charts give. name by default."
                     }
                   },
                   "description": "The chart of the rows that the card's Chart toggle switches to, linked to the table. The table and the chart each keep their state, and the chart the user arranges is saved with the card."
@@ -5507,6 +5940,143 @@
                     "description": "One column's filter, keyed by its column id."
                   },
                   "description": "An AG Grid filter model keyed by column."
+                },
+                "geoPosition": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "A position: longitude, latitude and an optional height."
+                },
+                "geoLine": {
+                  "type": "array",
+                  "maxItems": 200000,
+                  "items": {
+                    "$ref": "#/$defs/geoPosition"
+                  },
+                  "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
+                },
+                "geoLines": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "$ref": "#/$defs/geoLine"
+                  },
+                  "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
+                },
+                "geoPolygons": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "$ref": "#/$defs/geoLines"
+                  },
+                  "description": "A list of polygons: a multi-polygon."
+                },
+                "geoFeature": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type",
+                    "geometry"
+                  ],
+                  "description": "A GeoJSON Feature of the map.",
+                  "properties": {
+                    "type": {
+                      "const": "Feature",
+                      "description": "Always Feature."
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "description": "The feature's id."
+                    },
+                    "bbox": {
+                      "type": "array",
+                      "minItems": 4,
+                      "maxItems": 6,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "The bounding box, as GeoJSON gives it."
+                    },
+                    "properties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ],
+                        "description": "A property value of the feature."
+                      },
+                      "description": "The feature's properties. The one topologyIdKey names holds the feature's name, which the rows give."
+                    },
+                    "geometry": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "coordinates"
+                      ],
+                      "description": "The feature's shape.",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "Point",
+                            "MultiPoint",
+                            "LineString",
+                            "MultiLineString",
+                            "Polygon",
+                            "MultiPolygon"
+                          ],
+                          "description": "The kind of shape."
+                        },
+                        "coordinates": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/$defs/geoPosition"
+                            },
+                            {
+                              "$ref": "#/$defs/geoLine"
+                            },
+                            {
+                              "$ref": "#/$defs/geoLines"
+                            },
+                            {
+                              "$ref": "#/$defs/geoPolygons"
+                            }
+                          ],
+                          "description": "Longitude and latitude positions: one for a point, a list for a line or a multi-point, lists of lists for a polygon or a multi-line, and one more level for a multi-polygon."
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The bounding box, as GeoJSON gives it."
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -6881,7 +7451,16 @@
                         "normalizedLine",
                         "funnel",
                         "coneFunnel",
-                        "pyramid"
+                        "pyramid",
+                        "candlestick",
+                        "ohlc",
+                        "sankey",
+                        "chord",
+                        "radialGauge",
+                        "linearGauge",
+                        "mapShape",
+                        "mapLine",
+                        "mapMarker"
                       ],
                       "description": "The chart type, any of AG Grid 34's. column and bar are grouped columns and bars. A line or an area of a single row is drawn as columns."
                     },
@@ -6896,7 +7475,7 @@
                         },
                         "description": "The column ids, the category first."
                       },
-                      "description": "Per chart type, the columns the chart starts with, the category first. A list that names no column of the table is reported, and the chart uses the default columns: the category, then the series."
+                      "description": "Per chart type, the columns the chart starts with. For the AG Grid charts the category first, then the series. For candlestick and ohlc the date or category, open, high, low and close; for sankey and chord from, to and size; for radialGauge and linearGauge the value; for mapShape the feature name and the colour value; for mapLine the feature name and the line width value; for mapMarker the latitude, the longitude and the marker size value. A list that names no column of the table is reported, and the chart uses the default columns."
                     },
                     "ignoreCellRange": {
                       "type": "boolean",
@@ -6928,6 +7507,48 @@
                         "year"
                       ],
                       "description": "Dates on the category axis as dates, as quarters (Q3 2024) or as fiscal years (FY 2024)."
+                    },
+                    "topology": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "features"
+                      ],
+                      "description": "The map of mapShape, mapLine and mapMarker charts: a GeoJSON FeatureCollection, drawn as the chart's background. The rows of mapShape and mapLine charts name its features by the property topologyIdKey names.",
+                      "properties": {
+                        "type": {
+                          "const": "FeatureCollection",
+                          "description": "Always FeatureCollection."
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "The map's name, as GeoJSON exports often carry it."
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The bounding box, as GeoJSON gives it."
+                        },
+                        "features": {
+                          "type": "array",
+                          "maxItems": 20000,
+                          "items": {
+                            "$ref": "#/$defs/geoFeature"
+                          },
+                          "description": "The map's features: regions, lines and points."
+                        }
+                      }
+                    },
+                    "topologyIdKey": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "description": "The feature property that holds a feature's name, which the rows of mapShape and mapLine charts give. name by default."
                     }
                   },
                   "description": "The chart of the rows that the card's Chart toggle switches to, linked to the table. The table and the chart each keep their state, and the chart the user arranges is saved with the card."
@@ -7375,6 +7996,143 @@
                     "description": "One column's filter, keyed by its column id."
                   },
                   "description": "An AG Grid filter model keyed by column."
+                },
+                "geoPosition": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "A position: longitude, latitude and an optional height."
+                },
+                "geoLine": {
+                  "type": "array",
+                  "maxItems": 200000,
+                  "items": {
+                    "$ref": "#/$defs/geoPosition"
+                  },
+                  "description": "A list of positions: a line, a ring of a polygon, or the points of a multi-point."
+                },
+                "geoLines": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "$ref": "#/$defs/geoLine"
+                  },
+                  "description": "A list of lines: the rings of a polygon or the lines of a multi-line."
+                },
+                "geoPolygons": {
+                  "type": "array",
+                  "maxItems": 20000,
+                  "items": {
+                    "$ref": "#/$defs/geoLines"
+                  },
+                  "description": "A list of polygons: a multi-polygon."
+                },
+                "geoFeature": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type",
+                    "geometry"
+                  ],
+                  "description": "A GeoJSON Feature of the map.",
+                  "properties": {
+                    "type": {
+                      "const": "Feature",
+                      "description": "Always Feature."
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "description": "The feature's id."
+                    },
+                    "bbox": {
+                      "type": "array",
+                      "minItems": 4,
+                      "maxItems": 6,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "The bounding box, as GeoJSON gives it."
+                    },
+                    "properties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ],
+                        "description": "A property value of the feature."
+                      },
+                      "description": "The feature's properties. The one topologyIdKey names holds the feature's name, which the rows give."
+                    },
+                    "geometry": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "coordinates"
+                      ],
+                      "description": "The feature's shape.",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "Point",
+                            "MultiPoint",
+                            "LineString",
+                            "MultiLineString",
+                            "Polygon",
+                            "MultiPolygon"
+                          ],
+                          "description": "The kind of shape."
+                        },
+                        "coordinates": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/$defs/geoPosition"
+                            },
+                            {
+                              "$ref": "#/$defs/geoLine"
+                            },
+                            {
+                              "$ref": "#/$defs/geoLines"
+                            },
+                            {
+                              "$ref": "#/$defs/geoPolygons"
+                            }
+                          ],
+                          "description": "Longitude and latitude positions: one for a point, a list for a line or a multi-point, lists of lists for a polygon or a multi-line, and one more level for a multi-polygon."
+                        },
+                        "bbox": {
+                          "type": "array",
+                          "minItems": 4,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The bounding box, as GeoJSON gives it."
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

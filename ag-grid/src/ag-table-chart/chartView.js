@@ -5,6 +5,7 @@
  * The chart the user arranges is saved to the widget's state and restored, unless
  * `ignoreCellRange`. In pivot mode the view is a pivot chart.
  */
+import { drawStandalone, isMap, isStandalone, openChartWindow, STANDALONE, standaloneChart, standaloneRoles, standaloneTheme, validTopology } from "./agCharts.js";
 
 export const CHART_TYPES = [
   "column", "groupedColumn", "stackedColumn", "normalizedColumn",
@@ -166,6 +167,10 @@ export function typeForRows(chartType, rows) {
 
 /** True when the grid has a column to chart: at least one series besides the category. */
 export function canChart(api, chartView = {}) {
+  if (isStandalone(chartView.chartType)) {
+    if (isMap(chartView.chartType) && !validTopology(chartView.topology)) return false;
+    return standaloneRoles(columnsOf(api), chartView.chartType, chartView.cellRangeCols?.[chartView.chartType]).missing.length === 0;
+  }
   const columns = chartColumns(columnsOf(api), chartView, chartView.chartType);
   return columns.length >= 2;
 }
@@ -199,22 +204,60 @@ const CHART_MENU = [
   ["Specialized", [["Heatmap", "heatmap"], ["Waterfall", "waterfall"]]],
   ["Funnel", [["Funnel", "funnel"], ["Cone funnel", "coneFunnel"], ["Pyramid", "pyramid"]]],
   ["Combination", [["Column and line", "columnLineCombo"], ["Area and column", "areaColumnCombo"]]],
+  ["Financial", [["Candlestick", "candlestick"], ["OHLC", "ohlc"]]],
+  ["Flow", [["Sankey", "sankey"], ["Chord", "chord"]]],
+  ["Gauge", [["Radial gauge", "radialGauge"], ["Linear gauge", "linearGauge"]]],
+  ["Map", [["Map shape", "mapShape"], ["Map line", "mapLine"], ["Map marker", "mapMarker"]]],
 ];
 const MIN_SERIES = { scatter: 2, bubble: 3 };
+
+function selectionColumns(ranges) {
+  const seen = new Set();
+  const out = [];
+  for (const column of ranges.flatMap((r) => r.columns)) {
+    const id = column.getColId();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const def = column.getColDef();
+    out.push({ id, label: def.headerName ?? def.field ?? id, chartDataType: def.chartDataType, numeric: def.type === "numericColumn" || def.filter === "agNumberColumnFilter" || def.chartDataType === "series" });
+  }
+  return out;
+}
+
+function windowHost(api) {
+  const gridId = String(api.getGridId?.() ?? "");
+  const root = [...document.querySelectorAll("[grid-id]")].find((node) => node.getAttribute("grid-id") === gridId);
+  return root?.parentElement ?? document.body;
+}
 
 /**
  * The context menu's Chart item: the common chart types for the selected cells, each greyed out
  * when the selection has too few number columns for it, and the whole item when it is larger than
  * CHART_CELL_LIMIT cells.
  */
-export function chartMenuItem(api, overridesFor = (chartType) => chartOverrides({}, chartType)) {
+export function chartMenuItem(api, overridesFor = (chartType) => chartOverrides({}, chartType), chartView = {}) {
   const ranges = api.getCellRanges?.() ?? [];
   const cells = selectedCellCount(api);
-  const numeric = new Set(ranges.flatMap((r) => r.columns).filter((c) => {
-    const def = c.getColDef();
-    return def.type === "numericColumn" || def.filter === "agNumberColumnFilter" || def.chartDataType === "series";
-  }).map((c) => c.getColId()));
+  const selected = selectionColumns(ranges);
+  const numeric = new Set(selected.filter((c) => c.numeric).map((c) => c.id));
   const tooLarge = cells > CHART_CELL_LIMIT;
+  const standalone = (name, chartType) => {
+    const spec = STANDALONE[chartType];
+    const problem = spec.series && !validTopology(chartView?.topology)
+      ? `${name} needs chartView.topology, a GeoJSON map, in the widget's definition`
+      : standaloneRoles(selected, chartType).missing.length ? `${name} needs ${spec.needs} in the selection` : null;
+    const action = () => {
+      const range = ranges[0];
+      if (!range) return;
+      const built = standaloneChart(api, chartType, selected, {
+        range: { rowStartIndex: Math.min(range.startRow?.rowIndex ?? 0, range.endRow?.rowIndex ?? 0), rowEndIndex: Math.max(range.startRow?.rowIndex ?? 0, range.endRow?.rowIndex ?? 0) },
+        chartView,
+        theme: standaloneTheme(api, "ag-default"),
+      });
+      if (built.options) openChartWindow({ host: windowHost(api), title: name, chartType, options: built.options });
+    };
+    return { name, action, disabled: Boolean(problem), ...(problem ? { tooltip: problem } : {}) };
+  };
   const chart = (chartType) => () => {
     for (const range of ranges) {
       api.createRangeChart({
@@ -226,6 +269,7 @@ export function chartMenuItem(api, overridesFor = (chartType) => chartOverrides(
     }
   };
   const item = (name, chartType) => {
+    if (isStandalone(chartType)) return standalone(name, chartType);
     const needs = MIN_SERIES[chartType] ?? 1;
     const disabled = numeric.size < needs;
     return { name, action: chart(chartType), disabled, ...(disabled ? { tooltip: `${name} needs ${needs} number column${needs > 1 ? "s" : ""} in the selection` } : {}) };
@@ -260,6 +304,7 @@ function columnsOf(api) {
     const def = column.getColDef();
     return {
       id: column.getColId(),
+      label: def.headerName ?? def.field ?? column.getColId(),
       hide: !column.isVisible(),
       chartDataType: def.chartDataType,
       numeric: def.type === "numericColumn" || def.filter === "agNumberColumnFilter",
@@ -277,7 +322,7 @@ export function createChartView({ api, gridEl, chartEl, chartView = {}, saved, m
   let drawnColumns = 0;
   let drawnRows = 0;
   let currentMode = mode;
-  let type = agChartType(chartView.chartType);
+  let type = isStandalone(chartView.chartType) ? chartView.chartType : agChartType(chartView.chartType);
   /** The grid's first chart theme (the organization's when it has one), else AG Charts' default. */
   const themeName = () => {
     const first = api.getGridOption?.("chartThemes")?.[0];
@@ -286,7 +331,8 @@ export function createChartView({ api, gridEl, chartEl, chartView = {}, saved, m
 
   const save = () => {
     let model = ref ? null : saved?.model ?? null;
-    if (ref) {
+    if (ref?.standalone) model = { standalone: true, chartType: type, columns: ref.columns };
+    else if (ref) {
       try {
         const models = api.getChartModels?.() ?? [];
         model = models.find((m) => m.chartId === ref.chartId) ?? null;
@@ -298,7 +344,39 @@ export function createChartView({ api, gridEl, chartEl, chartView = {}, saved, m
     onChange?.({ open, model });
   };
 
+  const createStandalone = (configured) => {
+    drawnRows = api.getDisplayedRowCount();
+    drawnColumns = 0;
+    ref = null;
+    if (!drawnRows) return;
+    const built = standaloneChart(api, type, columnsOf(api), {
+      configured: configured ?? chartView.cellRangeCols?.[type],
+      range: rowRange?.() ?? null,
+      chartView,
+      theme: standaloneTheme(api, chartThemeName(currentMode)),
+    });
+    if (built.problem) {
+      onProblem(built.problem);
+      return;
+    }
+    const chart = drawStandalone(chartEl, type, built.options);
+    drawnColumns = built.columns.filter(Boolean).length;
+    ref = { chartId: null, standalone: chart, columns: built.columns, destroyChart: () => chart.destroy() };
+  };
+
   const create = (model, restore = chartView.ignoreCellRange !== true) => {
+    if (model?.standalone) {
+      if (restore && isStandalone(model.chartType) && !api.isPivotMode?.()) {
+        type = model.chartType;
+        createStandalone(model.columns);
+        return;
+      }
+      model = null;
+    }
+    if (isStandalone(type) && !api.isPivotMode?.() && !(model && restore)) {
+      createStandalone(null);
+      return;
+    }
     if (model && restore && columnsOf(api).length && api.getDisplayedRowCount()) {
       try {
         const chartType = model.chartType ?? type;
@@ -310,8 +388,12 @@ export function createChartView({ api, gridEl, chartEl, chartView = {}, saved, m
         console.warn("ag-grid restoreChart:", e.message);
       }
     }
+    if (isStandalone(type) && !api.isPivotMode?.()) {
+      createStandalone(null);
+      return;
+    }
     drawnRows = api.getDisplayedRowCount();
-    const chartType = typeForRows(type, drawnRows);
+    const chartType = typeForRows(isStandalone(type) ? "groupedColumn" : type, drawnRows);
     const chartThemeOverrides = chartOverrides(chartView, chartType, settings());
     if (api.isPivotMode?.()) {
       drawnColumns = columnsOf(api).length;
@@ -354,10 +436,26 @@ export function createChartView({ api, gridEl, chartEl, chartView = {}, saved, m
   const listener = () => save();
   api.addEventListener("chartOptionsChanged", listener);
   api.addEventListener("chartRangeSelectionChanged", listener);
+  let redrawTimer = null;
+  const onRows = () => {
+    if (!open || !ref?.standalone) return;
+    clearTimeout(redrawTimer);
+    redrawTimer = setTimeout(() => {
+      if (!open || !ref?.standalone || api.isDestroyed?.()) return;
+      const columns = ref.columns;
+      destroyChart();
+      try { createStandalone(columns); } catch (e) { console.warn("ag-grid chart:", e.message); }
+    }, 120);
+  };
+  api.addEventListener("modelUpdated", onRows);
 
   const view = {
     get isOpen() { return open; },
     get chartId() { return ref?.chartId ?? null; },
+    get standalone() { return ref?.standalone ? { chartType: type, columns: ref.columns, chart: ref.standalone } : null; },
+    imageDataURL() {
+      return ref?.standalone ? ref.standalone.getImageDataURL({ fileFormat: "image/png" }) : Promise.resolve(null);
+    },
     open() {
       if (!ref) {
         try { create(saved?.model); } catch (e) { console.warn("ag-grid createRangeChart:", e.message); }
@@ -395,7 +493,8 @@ export function createChartView({ api, gridEl, chartEl, chartView = {}, saved, m
       currentMode = nextMode;
       if (!ref) return;
       let model = null;
-      try { model = (api.getChartModels?.() ?? []).find((m) => m.chartId === ref.chartId) ?? null; } catch { model = null; }
+      if (ref.standalone) model = { standalone: true, chartType: type, columns: ref.columns };
+      else try { model = (api.getChartModels?.() ?? []).find((m) => m.chartId === ref.chartId) ?? null; } catch { model = null; }
       destroyChart();
       try { create(model, true); } catch (e) { console.warn("ag-grid chart theme:", e.message); }
     },
@@ -408,6 +507,8 @@ export function createChartView({ api, gridEl, chartEl, chartView = {}, saved, m
     destroy() {
       api.removeEventListener("chartOptionsChanged", listener);
       api.removeEventListener("chartRangeSelectionChanged", listener);
+      api.removeEventListener("modelUpdated", onRows);
+      clearTimeout(redrawTimer);
       destroyChart();
     },
   };

@@ -1,4 +1,4 @@
-import { AgChartsEnterpriseModule } from "ag-charts-enterprise";
+import { AgChartsEnterpriseModule, LicenseManager as ChartsLicenseManager } from "ag-charts-enterprise";
 import {
   AllEnterpriseModule,
   createGrid as agCreateGrid,
@@ -180,7 +180,9 @@ export function licenseKeyOf(model) {
 
 export function setLicense(model) {
   const key = licenseKeyOf(model);
-  if (key) LicenseManager.setLicenseKey(key);
+  if (!key) return;
+  LicenseManager.setLicenseKey(key);
+  ChartsLicenseManager.setLicenseKey(key);
 }
 
 /**
@@ -480,7 +482,7 @@ export function clipboardActions({ experimental, tracker }) {
  * and, where the widget can use the clipboard, Ask the AI agent about these cells and Copy all rows.
  */
 export function contextMenuItems(params) {
-  const items = (params.defaultItems ?? []).map((item) => (item === "chartRange" ? chartMenuItem(params.api) : item));
+  const items = (params.defaultItems ?? []).map((item) => (item === "chartRange" ? chartMenuItem(params.api, undefined, params.context?.chartView) : item));
   const actions = params.context?.actions;
   const extra = [];
   if (actions?.sendToAgent && (params.api.getCellRanges?.() ?? []).length) {
