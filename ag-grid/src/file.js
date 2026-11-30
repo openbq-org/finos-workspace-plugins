@@ -121,8 +121,7 @@ export default {
     // Each read takes a number; a slow read that ends after a newer one started is dropped, so a
     // large workbook still parsing cannot replace the file the user has since opened.
     let reads = 0;
-    const show = async (file, origin) => {
-      const ticket = ++reads;
+    const show = async (file, origin, ticket = ++reads) => {
       source = { file, origin };
       connectedRows = false;
       say("Reading…");
@@ -168,10 +167,12 @@ export default {
 
     const openLocal = async (file) => {
       if (!file) return;
+      const ticket = ++reads;
       connectedRows = false;
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (ticket !== reads || signal.aborted) return;
       tracker.state.sheet = null;
-      await show({ name: file.name, mime: file.type, bytes }, "computer");
+      await show({ name: file.name, mime: file.type, bytes }, "computer", ticket);
     };
 
     picker.addEventListener("change", () => {

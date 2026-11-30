@@ -91,8 +91,8 @@ NUMBER_FILTERS = {
     "greaterThanOrEqual": ">= ?",
 }
 TEXT_FILTERS = {
-    "equals": ("= ?", "{}"),
-    "notEqual": ("<> ?", "{}"),
+    "equals": ("= ? COLLATE NOCASE", "{}"),
+    "notEqual": ("<> ? COLLATE NOCASE", "{}"),
     "contains": ("LIKE ? ESCAPE '\\'", "%{}%"),
     "notContains": ("NOT LIKE ? ESCAPE '\\'", "%{}%"),
     "startsWith": ("LIKE ? ESCAPE '\\'", "{}%"),
@@ -187,7 +187,7 @@ def page(sql: str, state: dict) -> dict:
         ordered = f" ORDER BY {', '.join(order)}" if order else ""
         cursor = DATABASE.execute(f"SELECT * FROM ({inner}){clause}{ordered} LIMIT ? OFFSET ?", [*args, end - start, start])
         rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
-    except sqlite3.Error as error:
+    except (sqlite3.Error, OverflowError) as error:
         raise QueryError(str(error)) from error
     finally:
         DATABASE.set_authorizer(None)

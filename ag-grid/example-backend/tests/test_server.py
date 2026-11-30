@@ -335,6 +335,8 @@ def test_paged_sql_text_filters_match_percent_and_underscore_literally(client):
     assert codes(client, "notEqual", "FX_1") == ["50%", "501", "FX1"]
     assert codes(client, "contains", "50%") == ["50%"]
     assert codes(client, "startsWith", "FX_") == ["FX_1"]
+    assert codes(client, "equals", "fx_1") == ["FX_1"]
+    assert codes(client, "notEqual", "fx_1") == ["50%", "501", "FX1"]
 
 
 def test_paged_sql_takes_a_query_that_ends_in_a_comment(client):
@@ -348,6 +350,9 @@ def test_bad_paging_input_is_an_answer_in_words_not_a_server_error(client):
         {"sql": sql, "startRow": "x", "endRow": 10},
         {"sql": sql, "startRow": 0, "endRow": 10, "sortModel": ["desk"]},
         {"sql": sql, "startRow": 0, "endRow": 10, "filterModel": ["desk"]},
+        {"sql": sql, "startRow": 1e30, "endRow": 10},
+        {"sql": sql, "startRow": 2**63, "endRow": 2**63 + 10},
+        {"sql": "SELECT price FROM trades", "startRow": 0, "endRow": 10, "filterModel": {"price": {"filterType": "number", "type": "equals", "filter": 10**30}}},
     ):
         answer = client.post("/ag-grid/sql-pages", json=body)
         assert answer.status_code == 200 and "error" in answer.json(), body
@@ -358,5 +363,13 @@ def test_bad_paging_input_is_an_answer_in_words_not_a_server_error(client):
     assert on_text.status_code == 200 and "not a number column" in on_text.json()["error"]
     not_number = client.get("/ag-grid/trades/infinite/rest", params={"filterModel": json.dumps({"price": {"filterType": "number", "type": "equals", "filter": "ten"}})})
     assert not_number.status_code == 200 and "needs a number" in not_number.json()["error"]
-    listed = client.post("/ag-grid/trades/ssrm", json={"startRow": 0, "endRow": 10, "event": {"type": "getRows"}, "filterModel": []})
-    assert listed.status_code == 200
+    for wrong in ({"filterModel": ["desk"]}, {"sortModel": 5}, {"sortModel": {"colId": "desk"}}, {"groupKeys": 5}, {"groupKeys": {"a": 1}}):
+        answer = client.post("/ag-grid/trades/ssrm", json={"startRow": 0, "endRow": 10, "event": {"type": "getRows"}, **wrong})
+        assert answer.status_code == 200 and "error" in answer.json(), wrong
+    for wrong in ({"filterModel": ["desk"]}, {"sortModel": 5}):
+        answer = client.post("/ag-grid/trades/infinite/state", json={"startRow": 0, "endRow": 10, **wrong})
+        assert answer.status_code == 200 and "error" in answer.json(), wrong
+    odd_sort = client.post("/ag-grid/trades/ssrm", json={"startRow": 0, "endRow": 10, "event": {"type": "getRows"}, "sortModel": [{"colId": ["desk"], "sort": "asc"}]})
+    assert odd_sort.status_code == 200 and len(odd_sort.json()["rowData"]) == 10
+    unfiltered = client.post("/ag-grid/trades/ssrm", json={"startRow": 0, "endRow": 10, "event": {"type": "getRows"}, "filterModel": []})
+    assert unfiltered.status_code == 200 and unfiltered.json()["rowCount"] == len(trades.TRADES)

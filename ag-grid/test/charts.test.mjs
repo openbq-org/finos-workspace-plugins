@@ -71,11 +71,18 @@ function fakeApi(ranges, numericIds) {
   };
 }
 
-test("the context menu's Chart item: common types, enough number columns, and a cell limit", () => {
+test("the context menu's Chart item: every chart type AG Grid charts a range with, enough number columns, and a cell limit", () => {
   const api = fakeApi([{ from: 0, to: 9, columns: ["name", "sales"] }], ["sales"]);
   const item = chartMenuItem(api);
   assert.equal(item.name, "Chart");
   assert.equal(item.disabled, false);
+  const offered = item.subMenu.flatMap((group) => group.subMenu ?? [group]).map((entry) => {
+    entry.action();
+    return api.created.pop().chartType;
+  });
+  const aliasesAndSettingsOnly = ["column", "bar", "doughnut", "customCombo"];
+  assert.deepEqual(offered.toSorted(), CHART_TYPES.filter((type) => !aliasesAndSettingsOnly.includes(type)).toSorted());
+  assert.deepEqual(item.subMenu.map((group) => group.name), ["Column", "Bar", "Line", "Area", "Pie", "Scatter", "Polar", "Statistical", "Hierarchical", "Specialized", "Funnel", "Combination"]);
   const scatter = item.subMenu.find((i) => i.name === "Scatter").subMenu.find((i) => i.name === "Scatter");
   assert.equal(scatter.disabled, true, "scatter needs two number columns");
   const grouped = item.subMenu.find((i) => i.name === "Column").subMenu[0];

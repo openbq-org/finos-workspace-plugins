@@ -98,11 +98,15 @@ package serves FINOS Workspace and BQ Workspace.
   (a million or more as M, B or T, with the full number in the tooltip), `pagination` (`auto`, the
   default, pages above 100 rows unless the backend's `gridOptions` say otherwise; `on` and `off`
   decide for the card) and `pageSize` (`auto` fits the rows to the card, or 50 to 1000).
-- **Charting a selection.** The context menu's **Chart** item lists the common chart types
-  (column, bar and line, stacked or not, area, pie and donut, scatter and bubble, histogram, and
-  column with line) for the selected cells, with the plugin's chart look. A type that needs more
-  number columns than the selection has is greyed out (scatter two, bubble three), and a
-  selection of more than 200,000 cells is refused.
+- **Charting a selection.** The context menu's **Chart** item lists every chart type that AG
+  Grid 34 charts a selection with, in its groups: column, bar, line and area (plain, stacked and
+  100% stacked), pie and donut, scatter and bubble, polar (radar line, radar area, nightingale,
+  radial column, radial bar), statistical (box plot, histogram, range bar, range area),
+  hierarchical (treemap, sunburst), specialized (heatmap, waterfall), funnel (funnel, cone funnel,
+  pyramid) and combination (column and line, area and column). The chart has the plugin's look,
+  and the custom combination is chosen in the chart's own settings, as in AG Grid. A type that
+  needs more number columns than the selection has is greyed out (scatter two, bubble three), and
+  a selection of more than 200,000 cells is refused.
 - **Chart settings.** The table and streaming widgets' `chartNavigator`, `chartMiniChart` (a range
   selector under cartesian charts, with or without a small copy of the chart; unset follows the
   widget's `chartView`) and `chartDistinctColors` (one colour per category for one series of
@@ -670,8 +674,8 @@ on its own server, outside Workspace, which a Workspace admin or user adds under
   frame.
 - Each Workspace sets the URL on its own Connection, so one package serves every deployment.
 
-[`backend/`](backend/README.md) is such a data backend, with an example of every widget type on
-port 7800. It is not part of the package, which the build makes from `src/` only.
+[`example-backend/`](example-backend/README.md) is an example of such a data backend, with a widget
+of every type on port 7800.
 
 ## Deploy
 

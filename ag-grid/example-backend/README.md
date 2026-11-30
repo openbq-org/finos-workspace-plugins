@@ -1,10 +1,11 @@
-# AgGrid data backend
+# AgGrid example backend
 
-The data backend of the `ag-grid` plugin: an example of every widget type the plugin handles. It
-is a Starlette app that a Workspace admin or user adds under **Connections**. It is not a plugin
-backend (a package's `backend/` that Workspace runs through `WIDGET_PLUGIN_BACKENDS`): the plugin
-package is built from `../src/` only, and Workspace's API calls this backend for the browser, as
-it calls any connection.
+An example data backend for the `ag-grid` plugin, with a widget of every type the plugin handles.
+It is a Starlette app that a Workspace admin or user adds under **Connections**, like any data
+backend. It is not a plugin backend (a package's `backend/`, which widgets call through
+`core:backend:call` and Workspace runs behind `WIDGET_PLUGIN_BACKENDS`), and the plugin does not
+depend on it: the package is built from `../src/` only, and Workspace's API calls this server for
+the browser, as it calls any connection.
 
 ## OpenBQ's table examples
 

@@ -24,11 +24,11 @@ export const FUNCTIONS = {
   },
   MIN: (...args) => {
     const values = numbersOf(args);
-    return values.length ? Math.min(...values) : null;
+    return values.length ? values.reduce((a, b) => Math.min(a, b)) : null;
   },
   MAX: (...args) => {
     const values = numbersOf(args);
-    return values.length ? Math.max(...values) : null;
+    return values.length ? values.reduce((a, b) => Math.max(a, b)) : null;
   },
   COUNT: (...args) => numbersOf(args).length,
   ABS: (x) => (typeof x === "number" ? Math.abs(x) : null),

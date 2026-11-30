@@ -143,8 +143,8 @@ export function sparklinePoints(value, { xKey, yKey } = {}) {
     return typeof y === "number" ? y : Number(y);
   });
   const finite = values.filter(Number.isFinite);
-  const min = finite.length ? Math.min(...finite) : null;
-  const max = finite.length ? Math.max(...finite) : null;
+  const min = finite.length ? finite.reduce((a, b) => Math.min(a, b)) : null;
+  const max = finite.length ? finite.reduce((a, b) => Math.max(a, b)) : null;
   return values.map((y, x) => ({
     x,
     ...(objects && xKey && items[x] && typeof items[x] === "object" ? { label: items[x][xKey] } : {}),

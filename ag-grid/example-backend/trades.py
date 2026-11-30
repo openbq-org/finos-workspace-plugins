@@ -166,6 +166,8 @@ def _advanced_passes(row: dict, model: object, depth: int = 0) -> bool:
 
 
 def passes(row: dict, filter_model: dict) -> bool:
+    if not isinstance(filter_model, dict):
+        raise RequestError("The filterModel is not an object.")
     if filter_model.get("filterType") == "join" or "colId" in filter_model:
         return _advanced_passes(row, filter_model)
     for field, model in filter_model.items():
@@ -181,11 +183,13 @@ def passes(row: dict, filter_model: dict) -> bool:
 
 
 def _sorted(rows: list[dict], sort_model: list, group_field: str | None = None) -> list[dict]:
-    for item in reversed(sort_model or []):
+    if not isinstance(sort_model, list):
+        raise RequestError("The sortModel is not a list.")
+    for item in reversed(sort_model):
         if not isinstance(item, dict):
             continue
         field = group_field if item.get("colId") == AUTO_GROUP else item.get("colId")
-        if not field:
+        if not isinstance(field, str) or not field:
             continue
         rows = sorted(rows, key=lambda r: (r.get(field) is None, r.get(field) if r.get(field) is not None else 0), reverse=item.get("sort") == "desc")
     return rows
@@ -225,8 +229,8 @@ def _fields(columns: list, known: set[str]) -> list[dict]:
 def block(start: object, end: object, sort_model: object = None, filter_model: object = None) -> tuple[list[dict], int]:
     if not (isinstance(start, int) and isinstance(end, int) and 0 <= start < end <= start + MAX_PAGE):
         raise RequestError(f"A request covers 1 to {MAX_PAGE} rows.")
-    rows = [r for r in TRADES if passes(r, filter_model if isinstance(filter_model, dict) else {})]
-    rows = _sorted(rows, sort_model if isinstance(sort_model, list) else [])
+    rows = [r for r in TRADES if passes(r, filter_model or {})]
+    rows = _sorted(rows, sort_model or [])
     return rows[start:end], len(rows)
 
 
@@ -240,16 +244,15 @@ def ssrm(state: dict) -> dict:
         raise RequestError(f"A request covers 1 to {MAX_PAGE} rows.")
     levels = [c["field"] for c in _fields(state.get("rowGroupCols") or [], known)]
     keys = state.get("groupKeys") or []
+    if not isinstance(keys, list):
+        raise RequestError("The groupKeys are not a list.")
     values = _fields(state.get("valueCols") or [], known)
     pivots = [c["field"] for c in _fields(state.get("pivotCols") or [], known)] if state.get("pivotMode") else []
     for column in values:
         if (column.get("aggFunc") or "sum") not in AGGREGATES:
             raise RequestError(f"The aggregation {column.get('aggFunc')!r} is not supported.")
 
-    filter_model = state.get("filterModel") or {}
-    if not isinstance(filter_model, dict):
-        raise RequestError("The filterModel is not an object.")
-    rows = [r for r in TRADES if passes(r, filter_model)]
+    rows = [r for r in TRADES if passes(r, state.get("filterModel") or {})]
     rows = [r for r in rows if all(str(r.get(levels[i])) == str(key) for i, key in enumerate(keys[: len(levels)]))]
     here = levels[len(keys)] if len(keys) < len(levels) else None
 

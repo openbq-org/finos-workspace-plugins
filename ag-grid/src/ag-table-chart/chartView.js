@@ -189,12 +189,16 @@ export function selectedCellCount(api) {
 const CHART_MENU = [
   ["Column", [["Grouped", "groupedColumn"], ["Stacked", "stackedColumn"], ["100% stacked", "normalizedColumn"]]],
   ["Bar", [["Grouped", "groupedBar"], ["Stacked", "stackedBar"], ["100% stacked", "normalizedBar"]]],
-  ["Line", [["Line", "line"], ["Stacked", "stackedLine"]]],
-  ["Area", [["Area", "area"], ["Stacked", "stackedArea"]]],
+  ["Line", [["Line", "line"], ["Stacked", "stackedLine"], ["100% stacked", "normalizedLine"]]],
+  ["Area", [["Area", "area"], ["Stacked", "stackedArea"], ["100% stacked", "normalizedArea"]]],
   ["Pie", [["Pie", "pie"], ["Donut", "donut"]]],
   ["Scatter", [["Scatter", "scatter"], ["Bubble", "bubble"]]],
-  ["Histogram", "histogram"],
-  ["Column and line", "columnLineCombo"],
+  ["Polar", [["Radar line", "radarLine"], ["Radar area", "radarArea"], ["Nightingale", "nightingale"], ["Radial column", "radialColumn"], ["Radial bar", "radialBar"]]],
+  ["Statistical", [["Box plot", "boxPlot"], ["Histogram", "histogram"], ["Range bar", "rangeBar"], ["Range area", "rangeArea"]]],
+  ["Hierarchical", [["Treemap", "treemap"], ["Sunburst", "sunburst"]]],
+  ["Specialized", [["Heatmap", "heatmap"], ["Waterfall", "waterfall"]]],
+  ["Funnel", [["Funnel", "funnel"], ["Cone funnel", "coneFunnel"], ["Pyramid", "pyramid"]]],
+  ["Combination", [["Column and line", "columnLineCombo"], ["Area and column", "areaColumnCombo"]]],
 ];
 const MIN_SERIES = { scatter: 2, bubble: 3 };
 

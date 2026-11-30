@@ -118,6 +118,30 @@ test("the AI agent gets every row of the file through copilotRows, not a sample"
   assert.deepEqual(exposed.copilotRows(), [], "no rows once the card is gone");
 });
 
+test("a file from the computer that is still loading when the endpoint answers again does not replace the answer", async () => {
+  const { model, el, abort } = await render({ data: { csv: "desk,qty\nFX,3\n" } });
+  try {
+    let release;
+    const loading = new Promise((resolve) => {
+      release = resolve;
+    });
+    const slow = { name: "slow.csv", type: "text/csv", arrayBuffer: () => loading };
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    drop.dataTransfer = { files: [slow], types: ["Files"] };
+    el.querySelector(".ag-stack").dispatchEvent(drop);
+    model.push("data", { csv: "symbol,price\nIBM,101.5\n" });
+    await settle(200);
+    release(new TextEncoder().encode("old,file\n1,2\n").buffer);
+    await settle(300);
+    const api = await liveApi(el);
+    assert.deepEqual(api.getColumns().map((c) => c.getColId()), ["symbol", "price"], "the newer answer stays");
+    assert.equal(el.querySelector(".ag-file-name").textContent, "data.csv");
+  } finally {
+    abort.abort();
+    await settle(50);
+  }
+});
+
 test("a slow read that ends after a newer one does not replace it", async () => {
   const bytes = await workbook();
   const model = makeModel({ data: { file: { name: "book.xlsx", base64: base64(bytes) } } });

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { JSDOM } from "jsdom";
 
 import { formatValue, headerFromField, titleCase, yearOf } from "../src/ag-table-chart/format.js";
-import { compileExpression, compileFormatter } from "../src/ag-table-chart/expression.js";
+import { compileExpression, compileFormatter, FUNCTIONS } from "../src/ag-table-chart/expression.js";
 import { columnColorStyle, contrastText, greenRedStyle, ruleMatches, withOpacity } from "../src/ag-table-chart/colors.js";
 import { pointParams, pointStyle, sparklineData, sparklineOptions, sparklinePoints } from "../src/ag-table-chart/sparkline.js";
 import { fillTemplate, renderMarkdown } from "../src/ag-table-chart/markdown.js";
@@ -132,6 +132,17 @@ test("sparklines map to AG Charts sparkline options", () => {
   assert.equal(area.fill, "rgba(37, 99, 235, 0.3)");
   assert.equal(area.marker.itemStyler({ yValue: 1, last: true }).size, 5);
   assert.equal(area.marker.itemStyler({ yValue: 1 }).size, 0);
+});
+
+test("a sparkline and a formula's MIN and MAX take a cell of 200,000 numbers without overflowing the call stack", () => {
+  const series = Array.from({ length: 200_000 }, (_, i) => (i === 7 ? -5 : i === 150_000 ? 1e9 : i));
+  const points = sparklinePoints(series);
+  assert.equal(points.length, 200_000);
+  assert.deepEqual(points.filter((p) => p.min).map((p) => p.x), [7]);
+  assert.deepEqual(points.filter((p) => p.max).map((p) => p.x), [150_000]);
+  assert.equal(FUNCTIONS.MIN(series), -5);
+  assert.equal(FUNCTIONS.MAX(series, 2e9), 2e9);
+  assert.equal(compileExpression("MAX([s])")(() => series), 1e9);
 });
 
 test("points of interest keep OpenBQ's precedence", () => {
