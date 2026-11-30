@@ -198,6 +198,11 @@ export function createDatasource({ query, say, first = null }) {
     getRows(params) {
       const ready = held;
       held = null;
+      const { pivotMode, rowGroupCols = [], groupKeys = [] } = params.request;
+      if (pivotMode && rowGroupCols.length && groupKeys.length >= rowGroupCols.length) {
+        params.success({ rowData: [], rowCount: 0 });
+        return;
+      }
       if (ready && isFirstBlock(params.request)) {
         const answer = answerOf(ready);
         if (!answer.error) {

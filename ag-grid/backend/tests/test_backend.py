@@ -222,6 +222,10 @@ def test_a_pivot_makes_a_column_for_each_value(client):
     assert pivot["pivotResultFields"] == ["APAC|notional", "Americas|notional", "EMEA|notional"]
     fx = next(r for r in pivot["rows"] if r["desk"] == "FX")
     assert round(fx["EMEA|notional"], 2) == round(sum(t["notional"] for t in BOOK if t["desk"] == "FX" and t["region"] == "EMEA"), 2)
+    below = rows(client, pivotMode=True, rowGroupCols=[{"field": "desk"}], groupKeys=["Rates"], pivotCols=[{"field": "region"}], valueCols=[{"field": "notional", "aggFunc": "sum"}])
+    assert (below["rows"], below["rowCount"], below["pivotResultFields"]) == ([], 0, pivot["pivotResultFields"])
+    total = rows(client, pivotMode=True, pivotCols=[{"field": "region"}], valueCols=[{"field": "notional", "aggFunc": "sum"}])
+    assert total["rowCount"] == 1 and round(total["rows"][0]["APAC|notional"], 2) == round(sum(t["notional"] for t in BOOK if t["region"] == "APAC"), 2)
 
 
 def test_requests_that_make_no_sense_are_answered_in_words(client):

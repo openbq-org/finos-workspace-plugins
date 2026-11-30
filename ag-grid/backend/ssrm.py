@@ -315,6 +315,11 @@ def _grouped(source: Source, table: str, known: dict[str, str], request: dict) -
             select.append(f"{func.upper()}({quoted(field)})")
             names.append(field)
             positions[field] = len(select)
+    if levels and not here:
+        answer: dict = {"rows": [], "rowCount": 0}
+        if pivot_fields is not None:
+            answer["pivotResultFields"] = pivot_fields
+        return answer
     if not select:
         select.append("COUNT(*)")
         names.append("count")

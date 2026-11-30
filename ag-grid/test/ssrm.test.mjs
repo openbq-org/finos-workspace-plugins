@@ -140,6 +140,21 @@ test("a refused query and an error answer fail the block in words", async () => 
   assert.deepEqual(failures, ["fail", "fail"]);
 });
 
+test("in Pivot Mode a group of the last level has no rows below it, and the backend is not asked for them", async () => {
+  const asked = [];
+  const answers = [];
+  const source = createDatasource({ query: async (request) => (asked.push(request), { rowData: [{ desk: "Rates" }], rowCount: 1 }), say: () => {} });
+  const params = (request) => ({ request, success: (answer) => answers.push(answer), fail: () => answers.push("fail") });
+  const pivot = { startRow: 0, endRow: 100, pivotMode: true, rowGroupCols: [{ field: "desk" }], pivotCols: [{ field: "region" }], valueCols: [{ field: "notional", aggFunc: "sum" }] };
+  source.getRows(params({ ...pivot, groupKeys: ["Rates"] }));
+  assert.deepEqual(answers, [{ rowData: [], rowCount: 0 }]);
+  assert.equal(asked.length, 0);
+  source.getRows(params({ ...pivot, groupKeys: [] }));
+  source.getRows(params({ ...pivot, pivotMode: false, groupKeys: ["Rates"] }));
+  await settle(0);
+  assert.equal(asked.length, 2);
+});
+
 test("server-side cell clicks write a linked parameter and incoming group values refresh the rows", async () => {
   let desk = "";
   const host = hostOf({ answer: (request) => {
