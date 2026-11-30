@@ -93,7 +93,8 @@ if (manifest) {
   for (const path of served) if (!hashes[path]) errors.push(`${path} is declared but missing`);
   if (!manifest.entry?.module?.endsWith(".js")) errors.push("entry.module must be a .js file");
   if (manifest.icon && !manifest.icon.startsWith("assets/")) errors.push("icon must be under assets/");
-  const unserved = Object.keys(hashes).filter((p) => p !== "plugin.json" && !served.includes(p) && !p.startsWith("assets/"));
+  const skillFiles = (manifest.contributes?.skills ?? []).map((skill) => skill.file);
+  const unserved = Object.keys(hashes).filter((p) => p !== "plugin.json" && !served.includes(p) && !skillFiles.includes(p) && !p.startsWith("assets/"));
   for (const path of unserved) warnings.push(`${path} is packaged but never served`);
 
   /* Text limits (manifest.ShortText: 1 to 80 characters, manifest.Sentence: at most 300) */
