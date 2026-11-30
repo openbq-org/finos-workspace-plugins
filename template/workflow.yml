@@ -1,0 +1,28 @@
+name: __NAME__
+
+on:
+  push:
+    branches: [main]
+    paths: [__ID__/**, scripts/**, .github/workflows/__ID__.yml]
+  pull_request:
+    paths: [__ID__/**, scripts/**, .github/workflows/__ID__.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  __ID__:
+    name: __NAME__
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: __ID__
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: __NODE__
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - run: npm run verify

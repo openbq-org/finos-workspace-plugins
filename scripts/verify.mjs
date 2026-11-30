@@ -27,7 +27,7 @@ const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_MANIFEST_BYTES = 256 * 1024;
 const REMOTE_IMPORT = /(?:\bimport\s*\(\s*|\bfrom\s*|\bimport\s+)["'](?:https?:)?\/\//i;
 const DYNAMIC_CODE = /\beval\s*\(|\bnew\s+Function\s*\(/;
-const LOCAL_PATHS = /\/Users\/|\/home\/[a-z]|file:\/\/|[A-Z]:\\\\/;
+const LOCAL_PATHS = /\/Users\/|\/home\/[a-z]|file:\/\/\/[^\s"'`]|[A-Z]:\\\\/; // file:/// with a path, not the bare scheme
 
 const errors = [];
 const warnings = [];

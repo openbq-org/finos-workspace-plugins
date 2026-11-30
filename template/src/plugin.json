@@ -1,0 +1,39 @@
+{
+  "manifestVersion": 1,
+  "id": "__ID__",
+  "name": "__NAME__",
+  "description": "__DESCRIPTION__",
+  "publisher": {
+    "name": "dlee-bq"
+  },
+  "icon": "assets/icon.svg",
+  "host": {
+    "api": 1,
+    "afm": "0.11"
+  },
+  "entry": {
+    "module": "entry.js",
+    "styles": ["entry.css"]
+  },
+  "contributes": {
+    "widgets": [
+      {
+        "id": "__TYPE__",
+        "name": "__NAME__",
+        "description": "__DESCRIPTION__",
+        "category": "Other",
+        "handles": [
+          {
+            "type": "__TYPE__",
+            "response": {
+              "accepts": "json",
+              "description": "Any JSON value. The widget shows it as text."
+            }
+          }
+        ],
+        "permissions": ["core:data:read"],
+        "grid": { "w": 20, "h": 10, "minW": 6, "minH": 4 }
+      }
+    ]
+  }
+}
