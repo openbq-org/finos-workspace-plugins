@@ -125,13 +125,23 @@ package serves FINOS Workspace and BQ Workspace.
 A widget never calls a backend itself. It asks Workspace with the command `core:data:query`, and
 Workspace sends the widget's own request to its endpoint, through the widget's data connection,
 with the grid's side of the conversation as the JSON body. The widget gets the answer back
-directly. The endpoint needs `"method": "POST"`, and the widget needs the permission
-`core:data:query`, which the table, server-side, infinite and SQL widgets ask for.
+directly. The endpoint needs `"method": "POST"`. All six widget types declare `core:data:query`.
 
 Workspace builds the request from the widget's endpoint and the card's params, as it does for the
 card's data, and adds the grid's keys at the top of the body. The params the widget declares
 `in: "body"` stay in the body, and the grid never sends a key of the same name. A body is at most
-256 KiB. For a grid event of the table widget, the body is:
+256 KiB.
+
+### Grid events
+
+Every connected widget type can opt in with `gridEvents` under `data["<widget-type>"]`.
+For example, a server-side widget can set `data["aggrid-ssrm"].gridEvents` to
+`["cellClicked", "selectionChanged"]`. The list is empty by default.
+
+Supported events are `cellClicked`, `cellDoubleClicked`, `cellValueChanged`,
+`selectionChanged`, `filterChanged`, `sortChanged`, `columnRowGroupChanged`,
+`columnPivotChanged`, `columnValueChanged`, `columnPivotModeChanged`, and `rowGroupOpened`.
+The widget sends events its row model emits. For a cell edit, Workspace sends a body like this:
 
 ```json
 {
@@ -147,9 +157,15 @@ card's data, and adds the grid's keys at the top of the body. The params the wid
 }
 ```
 
-`selectedRowIds` holds at most 1,000 ids, and `selectedRowCount` counts every selected row. The
-card's own data is the endpoint's answer to the request with no grid keys, so a backend answers
-that one with the widget's starting rows or columns.
+`selectedRowIds` holds at most 1,000 IDs, and `selectedRowCount` counts every selected row.
+Handle a request with an `event` separately from the initial data request and the page or block
+requests. Return `{}` or JSON `null` to acknowledge an event. Table and streaming endpoints can
+also return rows or a `transaction` for the grid to apply. Server-side, infinite, and SQL result
+grids keep their normal data path. Workspace includes the active SQL query in SQL event requests.
+
+A connected file endpoint returns file bytes for the ordinary card request and JSON for event
+requests. Opening a local file keeps its events in the card. GET-only endpoints can keep serving
+their normal requests. Use a registered POST endpoint to send grid events.
 
 ## The table widget (`aggrid-table`)
 
@@ -166,27 +182,6 @@ Without `columnDefs`, the columns are the keys of the rows. Numbers are right-al
 formatted, ISO dates filter as dates, and booleans show as Yes or No. Pagination switches on above
 100 rows. Rows keep their identity across refreshes by `wsRowIdColumn` (default `id`), so a refresh
 applies only the rows that changed.
-
-### Grid events
-
-`gridEvents` in the widget's `data["aggrid-table"]` lists the grid events that send the grid state
-to the endpoint: `cellClicked`, `cellDoubleClicked`, `cellValueChanged`, `selectionChanged`,
-`filterChanged`, `sortChanged`, `columnRowGroupChanged`, `columnPivotChanged`,
-`columnValueChanged`, `columnPivotModeChanged` and `rowGroupOpened`. It is empty by default, so a
-widget sends nothing until its backend asks for an event. The backend's answer replaces the rows,
-or changes some of them with a `transaction`, until the card loads its data again.
-
-```json
-{
-  "positions": {
-    "name": "Positions",
-    "type": "aggrid-table",
-    "endpoint": "/positions",
-    "method": "POST",
-    "data": { "aggrid-table": { "gridEvents": ["cellValueChanged"] } }
-  }
-}
-```
 
 ### Expressions
 
@@ -206,9 +201,9 @@ same rows. The plugin declares the object's schema for each widget type (`defini
 `plugin.json`), with a description of every key, which Workspace serves as part of the
 `widgets.json` schema. A backend whose keys or values do not fit sees the problem, with its JSON
 pointer, when it connects. The table, streaming and file widgets take the keys below. The
-streaming widget adds `maxStreamRows` and `streamNewestFirst`; the file widget adds `dataKey` and
-`sheet` and takes no `gridEvents`; the infinite widget takes `columnsDefs`, `showAll`,
-`formatterFn`, `emptyValue`, `enableCellExpressions` and the row ids, with columns that have no
+streaming widget adds `maxStreamRows` and `streamNewestFirst`. The file widget adds `dataKey` and
+`sheet`. The infinite widget takes `columnsDefs`, `showAll`, `formatterFn`, `emptyValue`,
+`enableCellExpressions` and the row IDs, with columns that have no
 grouping, pivot, aggregation or `showCellChange`.
 
 ```json
@@ -252,7 +247,7 @@ grouping, pivot, aggregation or `showCellChange`.
 | `emptyValue` | The text of an empty cell, such as `-`. Empty by default. |
 | `columnState`, `filterModel` | The layout and the filters a new card opens with. `columnState` holds parts of an AG Grid grid state (`sort`, `rowGroup`, `pivot`, `aggregation`, `columnOrder`, `columnVisibility`, `columnPinning`, `columnSizing`, `columnGroup`, `filter`, `sideBar`), directly or under `default`; `filterModel` is an AG Grid filter model keyed by column. Only the parts named change: a column's own `rowGroup` stays unless `columnState` sets the row groups. Once a user changes the card, its own saved layout is used instead. |
 | `wsRowIdColumn`, `wsRowIdColumns` | The field that identifies a row across refreshes (default `id`), or several fields whose values joined with `-` make the id, so changed rows are applied as transactions and `showCellChange` knows which cell moved. |
-| `gridEvents`, `enableCellExpressions` | As above. |
+| `gridEvents`, `enableCellExpressions` | See [Grid events](#grid-events) and [Expressions](#expressions). |
 | `enableFormulas` | The Formulas panel, below. On unless `false`. |
 
 **Cell clicks** (`renderFn: "cellOnClick"`):
@@ -620,7 +615,7 @@ Workspace without them blocks the version when it scans it.
 The plugin has no plugin backend and no backend URL. The rows come from a data backend that runs
 on its own server, outside Workspace, which a Workspace admin or user adds under **Connections**:
 
-- The backend serves `GET /widgets.json`, declaring widgets of the five types with their
+- The backend serves `GET /widgets.json`, declaring widgets of the six types with their
   `endpoint`, `method`, `params`, `dataKey` and configuration in `data["<type>"]`. Its endpoints
   are on the same origin as the Connection's URL.
 - Workspace's API calls it for the browser (`/api-source/<id>/request`), with the keys stored on

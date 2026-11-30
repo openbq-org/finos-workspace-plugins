@@ -5,6 +5,7 @@ import { PARAM_TYPES, placeholdersOf, savedSqlParams, savedSqlValues, substitute
 import { createDatasource, optionsFor as serverOptionsFor, startColumnsOf } from "./ssrm.js";
 import { queryEndpoint } from "./requests.js";
 import { highlightSql } from "./sql/highlight.js";
+import { attachGridEvents } from "./gridEvents.js";
 
 export const SQL_PARAM = "sql";
 /** The body param that carries the query: `sql`, or `query` for a backend that names it so. */
@@ -273,6 +274,7 @@ export default {
     const sourceKey = () => JSON.stringify([editor.value, sqlValues]);
 
     let api = null;
+    let detachGridEvents = () => {};
     let gridHost = null;
     let pending = null;
     let known = [];
@@ -280,9 +282,14 @@ export default {
     const serverSide = definition.serverSide === true;
     let paging = false;
 
-    const showMessage = (text, kind) => {
+    const destroyGrid = () => {
+      detachGridEvents();
       api?.destroy();
       api = null;
+    };
+
+    const showMessage = (text, kind) => {
+      destroyGrid();
       paging = false;
       output.replaceChildren(element("pre", `sx-message sx-${kind}`, text));
     };
@@ -298,6 +305,7 @@ export default {
       gridHost = element("div", "sx-grid");
       output.replaceChildren(gridHost);
       api = createGrid(gridHost, gridOptionsFor({ model, columnDefs, rowData, pagination: rowData.length > 100 }));
+      detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
     };
 
     /**
@@ -305,12 +313,13 @@ export default {
      * sort or filter is AG Grid's request, which the host sends with the widget's query param.
      */
     const showServerGrid = (data) => {
-      api?.destroy();
+      destroyGrid();
       gridHost = element("div", "sx-grid");
       output.replaceChildren(gridHost);
       const columns = startColumnsOf(data) ?? [];
       const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), first: data, say: (text) => { if (text) status.textContent = text; } });
       api = createGrid(gridHost, serverOptionsFor({ model, definition, columnDefs: compactColumnDefs(columns, data.rowData ?? []), datasource }));
+      detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
       paging = true;
     };
 
@@ -380,8 +389,7 @@ export default {
       lastRun = { sql, engine: engine.textContent, result };
       const text = longTextOf(result);
       if (text) {
-        api?.destroy();
-        api = null;
+        destroyGrid();
         const block = renderMarkdown(document, text);
         block.classList.add("sx-markdown");
         output.replaceChildren(block);
@@ -843,8 +851,7 @@ export default {
       model.off("change:theme", onTheme);
       model.off("change:config", onTheme);
       model.off("msg:custom", onEvent);
-      api?.destroy();
-      api = null;
+      destroyGrid();
     });
 
     onTheme();

@@ -24,6 +24,7 @@ import {
   withoutFilterPanels,
 } from "./grid.js";
 import { createParamRequests, queryEndpoint } from "./requests.js";
+import { attachGridEvents } from "./gridEvents.js";
 import { normalizeData } from "./table.js";
 
 export const DEFAULT_BLOCK_SIZE = 100;
@@ -214,6 +215,7 @@ export default {
     const tracker = createTracker(model, { grid: saved.grid ?? null });
     let detach = () => {};
     let detachActions = () => {};
+    let detachGridEvents = () => {};
     let filterBar = null;
     let gridOptions = {};
 
@@ -231,6 +233,7 @@ export default {
       api = createGrid(gridEl, optionsFor({ model, definition, columnDefs, gridOptions: backendOptions(gridOptions), datasource, initialState: saved.grid, context }));
       detach = tracker.attach(api);
       detachActions = attachCardActions(api, model);
+      detachGridEvents = attachGridEvents(api, definition.gridEvents, { experimental });
       filterBar = mountFilterBar(api, root, { before: gridEl, enabled: () => (model.get("config") || {}).filterBar !== false });
       tracker.gridRestored();
       say("");
@@ -257,6 +260,7 @@ export default {
       model.off("msg:custom", onEvent);
       detach();
       detachActions();
+      detachGridEvents();
       filterBar?.destroy();
       api?.destroy();
       api = null;

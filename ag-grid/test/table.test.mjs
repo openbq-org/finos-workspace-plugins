@@ -139,6 +139,40 @@ test("grid events send the grid state with core:data:query, and the answer chang
   abort.abort();
 });
 
+test("grid events preserve existing rows on an empty acknowledgment and ignore a reply after abort", async () => {
+  const textColumns = columnDefs.map((def) => (def.field === "name" ? { ...def, filter: "agTextColumnFilter" } : def));
+  const pending = [];
+  const notices = [];
+  const host = {
+    async invoke(name, message) {
+      if (name === "core:ui:notify") notices.push(message);
+      if (name !== "core:data:query") return [{}, []];
+      return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+    },
+  };
+  const { el, abort } = await render({ data: { columnDefs: textColumns, rowData: rows }, definition: { gridEvents: ["filterChanged"] } }, host);
+  try {
+    const api = await liveApi(el);
+    api.setFilterModel({ name: { filterType: "text", type: "contains", filter: "o" } });
+    await settle(50);
+    assert.equal(pending.length, 1);
+    pending[0].resolve([{}, []]);
+    await settle(50);
+    assert.deepEqual(api.getGridOption("rowData"), rows);
+    assert.equal(api.getDisplayedRowCount(), 2);
+
+    api.setFilterModel(null);
+    await settle(50);
+    assert.equal(pending.length, 2);
+    abort.abort();
+    pending[1].reject(new Error("Late event reply"));
+    await settle(50);
+    assert.deepEqual(notices, []);
+  } finally {
+    abort.abort();
+  }
+});
+
 test("a chart view opened before its data arrives draws the chart once the rows come", async () => {
   const definition = {
     enableCharts: true,

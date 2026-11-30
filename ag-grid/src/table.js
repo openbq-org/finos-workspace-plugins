@@ -4,7 +4,7 @@ import { mountFilterBar } from "./filterBar.js";
 import { chartName } from "./names.js";
 import { savedSetup, withColumnSetup } from "./columnSetup.js";
 import { FormulasPanel, formulaColumnDefs, formulaColumnsOf, savedFormulas } from "./formulas.js";
-import { queryEndpoint } from "./requests.js";
+import { attachGridEvents } from "./gridEvents.js";
 import {
   applyPresetState,
   applyTheme,
@@ -21,7 +21,6 @@ import {
   fieldsOf,
   FILTERS_TOOL_PANEL,
   gridOptionsFor,
-  gridStateOf,
   idFieldOf,
   noRowsText,
   paginationFor,
@@ -191,19 +190,6 @@ export function sideBarFor(table, extraPanels = []) {
   if (table.enableAdvanced === true) return { sideBar: { toolPanels: panels, defaultToolPanel: "columns" } };
   return extraPanels.length ? { sideBar: { toolPanels: panels, defaultToolPanel: "" } } : {};
 }
-export const GRID_EVENTS = [
-  "cellClicked",
-  "cellDoubleClicked",
-  "cellValueChanged",
-  "selectionChanged",
-  "filterChanged",
-  "sortChanged",
-  "columnRowGroupChanged",
-  "columnPivotChanged",
-  "columnValueChanged",
-  "columnPivotModeChanged",
-  "rowGroupOpened",
-];
 
 /**
  * The cells whose tracked value moved, as "up" or "down" by `${rowId}|${field}`. When `deltas` is
@@ -275,7 +261,7 @@ function element(className, style = {}) {
   return node;
 }
 
-export function mountTable({ model, el, signal, experimental, tracker, saved = {} }) {
+export function mountTable({ model, el, signal, experimental, tracker, saved = {}, shouldSendGridEvent, applyGridEventAnswers = true }) {
   el.replaceChildren();
 
   const columnSetup = savedSetup(saved.columnSetup);
@@ -401,24 +387,14 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
   };
   api.addEventListener("filterChanged", updateOverlay);
 
-  const events = (Array.isArray(table.gridEvents) ? table.gridEvents : []).filter((name) => GRID_EVENTS.includes(name));
-  const detailOf = {
-    cellClicked: (e) => ({ rowId: e.node?.id, colId: e.column?.getColId(), value: e.value instanceof Date ? e.value.toISOString() : e.value }),
-    cellDoubleClicked: (e) => ({ rowId: e.node?.id, colId: e.column?.getColId(), value: e.value instanceof Date ? e.value.toISOString() : e.value }),
-    cellValueChanged: (e) => ({ rowId: e.node?.id, colId: e.column?.getColId(), oldValue: e.oldValue, newValue: e.newValue }),
-    rowGroupOpened: (e) => ({ rowId: e.node?.id, key: e.node?.key, expanded: e.expanded }),
-  };
-  const sendState = (event) => {
-    if (api.isDestroyed()) return;
-    queryEndpoint(experimental, gridStateOf(api, { type: event.type, ...(detailOf[event.type]?.(event) ?? {}) }))
-      .then((data) => {
-        if (api.isDestroyed() || data === undefined || data === null) return;
-        answered = data;
-        apply(normalizeData(data, defOf(), transposedChoice, formulas));
-      })
-      .catch((error) => notify("warning", error instanceof Error ? error.message : String(error)));
-  };
-  for (const name of events) api.addEventListener(name, sendState);
+  const detachGridEvents = attachGridEvents(api, table.gridEvents, {
+    experimental,
+    shouldSend: shouldSendGridEvent,
+    onAnswer: applyGridEventAnswers ? (data) => {
+      answered = data;
+      apply(normalizeData(data, defOf(), transposedChoice, formulas));
+    } : undefined,
+  });
 
   const chartSetting = () => (model.get("config") || {}).chart;
   const setChartSetting = (on) => {
@@ -651,7 +627,7 @@ export function mountTable({ model, el, signal, experimental, tracker, saved = {
     model.off("change:params", onParamsChange);
     for (const timer of flashTimers) clearTimeout(timer);
     flashTimers.clear();
-    for (const name of events) api.removeEventListener(name, sendState);
+    detachGridEvents();
     api.removeEventListener("filterChanged", updateOverlay);
     detach();
     detachActions();

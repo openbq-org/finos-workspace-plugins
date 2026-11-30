@@ -210,7 +210,7 @@
                       "rowGroupOpened"
                     ]
                   },
-                  "description": "The grid events whose grid state the widget sends to its POST endpoint as the JSON body, with the command core:data:query; the table shows the answer. None by default."
+                  "description": "Grid events to send with the grid state to the registered POST endpoint. It can answer with updated rows or a transaction. Empty by default."
                 },
                 "enableCellExpressions": {
                   "type": "boolean",
@@ -2078,6 +2078,27 @@
                 "chartView": {
                   "$ref": "#/$defs/chartView",
                   "description": "The chart of the current page's rows that the card's Chart toggle switches to, as on the table widget."
+                },
+                "gridEvents": {
+                  "type": "array",
+                  "maxItems": 11,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "cellClicked",
+                      "cellDoubleClicked",
+                      "cellValueChanged",
+                      "selectionChanged",
+                      "filterChanged",
+                      "sortChanged",
+                      "columnRowGroupChanged",
+                      "columnPivotChanged",
+                      "columnValueChanged",
+                      "columnPivotModeChanged",
+                      "rowGroupOpened"
+                    ]
+                  },
+                  "description": "Grid events to send with the grid state to the registered POST endpoint. Event replies are independent of page results. Empty by default."
                 }
               },
               "$defs": {
@@ -2472,6 +2493,27 @@
                   "type": "string",
                   "maxLength": 128,
                   "description": "A dot path to the total row count, when it is not rowCount, lastRow, total, totalCount, count, totalRecords or @odata.count."
+                },
+                "gridEvents": {
+                  "type": "array",
+                  "maxItems": 11,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "cellClicked",
+                      "cellDoubleClicked",
+                      "cellValueChanged",
+                      "selectionChanged",
+                      "filterChanged",
+                      "sortChanged",
+                      "columnRowGroupChanged",
+                      "columnPivotChanged",
+                      "columnValueChanged",
+                      "columnPivotModeChanged",
+                      "rowGroupOpened"
+                    ]
+                  },
+                  "description": "Grid events to send with the grid state to the registered POST endpoint. Event replies are independent of block results. Empty by default."
                 }
               },
               "$defs": {
@@ -3307,7 +3349,7 @@
                       "rowGroupOpened"
                     ]
                   },
-                  "description": "The grid events whose grid state the widget sends to its POST endpoint as the JSON body, with the command core:data:query; the table shows the answer. None by default."
+                  "description": "Grid events to send with the grid state to the registered POST endpoint. It can answer with updated rows or a transaction. Empty by default."
                 },
                 "enableCellExpressions": {
                   "type": "boolean",
@@ -5079,6 +5121,27 @@
                   },
                   "description": "The columns, in order: each names a field of the rows and how it shows. The fields it does not name show after them, unless showAll is false."
                 },
+                "gridEvents": {
+                  "type": "array",
+                  "maxItems": 11,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "cellClicked",
+                      "cellDoubleClicked",
+                      "cellValueChanged",
+                      "selectionChanged",
+                      "filterChanged",
+                      "sortChanged",
+                      "columnRowGroupChanged",
+                      "columnPivotChanged",
+                      "columnValueChanged",
+                      "columnPivotModeChanged",
+                      "rowGroupOpened"
+                    ]
+                  },
+                  "description": "Grid events to send while showing data from the registered POST endpoint. The endpoint returns JSON for event requests. Empty by default."
+                },
                 "enableCellExpressions": {
                   "type": "boolean",
                   "description": "Cell values that start with = are expressions over the row, such as =[quantity] * [price]. Evaluated by the plugin, never as code."
@@ -6596,6 +6659,7 @@
         ],
         "permissions": [
           "core:data:read",
+          "core:data:query",
           "core:params:write",
           "core:export:provide",
           "core:copilot:context",
@@ -6814,6 +6878,27 @@
                   "minimum": 10,
                   "maximum": 5000,
                   "description": "Rows per page and per request when serverSide is true (100 by default)."
+                },
+                "gridEvents": {
+                  "type": "array",
+                  "maxItems": 11,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "cellClicked",
+                      "cellDoubleClicked",
+                      "cellValueChanged",
+                      "selectionChanged",
+                      "filterChanged",
+                      "sortChanged",
+                      "columnRowGroupChanged",
+                      "columnPivotChanged",
+                      "columnValueChanged",
+                      "columnPivotModeChanged",
+                      "rowGroupOpened"
+                    ]
+                  },
+                  "description": "Result grid events to send to the registered POST endpoint with the grid state and current query. Event replies are independent of SQL results. Empty by default."
                 }
               }
             }
