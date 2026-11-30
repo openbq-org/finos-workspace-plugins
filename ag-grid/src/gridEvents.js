@@ -27,17 +27,11 @@ const detailOf = {
   rowGroupOpened: (event) => ({ rowId: event.node?.id, key: event.node?.key, expanded: event.expanded }),
 };
 
-const NO_BODY = /the widget has no endpoint|its method is not POST/;
-
 export function attachGridEvents(api, configured, { experimental, shouldSend = () => true, onAnswer } = {}) {
   const events = GRID_EVENTS.filter((name) => Array.isArray(configured) && configured.includes(name));
   let attached = true;
   let applying = false;
   const live = () => attached && !api.isDestroyed();
-  const detach = () => {
-    attached = false;
-    if (!api.isDestroyed()) for (const name of events) api.removeEventListener(name, send);
-  };
   const send = async (event) => {
     if (!live() || applying || !shouldSend()) return;
     try {
@@ -54,14 +48,15 @@ export function attachGridEvents(api, configured, { experimental, shouldSend = (
       }
     } catch (error) {
       if (!live()) return;
-      const reason = error instanceof Error ? error.message : String(error);
-      const text = NO_BODY.test(reason) ? `Grid events are off for this card: ${reason}.` : reason;
-      if (NO_BODY.test(reason)) detach();
+      const text = error instanceof Error ? error.message : String(error);
       try {
         await experimental?.invoke?.("core:ui:notify", { level: "warning", text });
       } catch {}
     }
   };
   for (const name of events) api.addEventListener(name, send);
-  return detach;
+  return () => {
+    attached = false;
+    if (!api.isDestroyed()) for (const name of events) api.removeEventListener(name, send);
+  };
 }

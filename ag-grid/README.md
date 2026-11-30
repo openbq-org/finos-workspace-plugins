@@ -149,16 +149,9 @@ card's data, and adds the grid's keys at the top of the body. The params the wid
 
 ### Grid events
 
-A widget whose endpoint is `POST` can opt in with `gridEvents` under `data["<widget-type>"]`.
+Every connected widget type can opt in with `gridEvents` under `data["<widget-type>"]`.
 For example, a server-side widget can set `data["aggrid-ssrm"].gridEvents` to
 `["cellClicked", "selectionChanged"]`. The list is empty by default.
-
-Events go to the widget's own endpoint with `core:data:query`, and Workspace sends a body only to
-a `POST` endpoint. The server-side widget and a backend's SQL widget are always `POST`. The table,
-infinite, streaming and file widgets can be `GET` or `POST`: give the widget `"method": "POST"` to
-send it events. `npm run check:widgets` refuses `gridEvents` on a widget that is not `POST`. On a
-card whose endpoint is `GET`, or that has no endpoint, such as a SQL card added on its own,
-Workspace refuses the first event; the card then stops sending events and says so once.
 
 Supported events are `cellClicked`, `cellDoubleClicked`, `cellValueChanged`,
 `selectionChanged`, `filterChanged`, `sortChanged`, `columnRowGroupChanged`,
@@ -185,8 +178,9 @@ requests. Return `{}` or JSON `null` to acknowledge an event. Table and streamin
 also return rows or a `transaction` for the grid to apply. Server-side, infinite, and SQL result
 grids keep their normal data path. Workspace includes the active SQL query in SQL event requests.
 
-A file widget's `POST` endpoint returns file bytes for the card's own request and JSON for event
-requests. A file opened from the computer sends no events.
+A connected file endpoint returns file bytes for the ordinary card request and JSON for event
+requests. Opening a local file keeps its events in the card. GET-only endpoints can keep serving
+their normal requests. Use a registered POST endpoint to send grid events.
 
 ### Linked dashboard parameters
 
