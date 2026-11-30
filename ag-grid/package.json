@@ -2,11 +2,13 @@
   "name": "workspace-plugin-ag-grid",
   "version": "0.1.0",
   "private": true,
-  "description": "A FINOS Workspace widget plugin with five AgGrid widgets: a table, a server-side table, an infinite table, a streaming grid and a SQL editor, all on AG Grid Enterprise with integrated charts",
+  "description": "Six FINOS Workspace widgets built on AG Grid Enterprise: table, server-side, infinite, streaming, file, and SQL",
   "author": "dlee-bq",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "schema": "node widgets-schema.mjs",
+    "check:widgets": "node widgets-schema.mjs --check",
     "verify": "node ../scripts/verify.mjs",
     "install:workspace": "node ../scripts/install.mjs",
     "test": "node --test"
@@ -18,6 +20,7 @@
     "prismjs": "1.30.0"
   },
   "devDependencies": {
+    "ajv": "8.20.0",
     "esbuild": "0.28.2",
     "jsdom": "30.1.3"
   },

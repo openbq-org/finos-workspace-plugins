@@ -52,7 +52,7 @@ test("each widget type's widgets.json definition offers exactly the keys its mod
   assert.deepEqual(keys("table"), TABLE_KEYS);
   assert.deepEqual(keys("streaming"), [...TABLE_KEYS, "maxStreamRows", "streamNewestFirst"]);
   assert.deepEqual(keys("file"), [...TABLE_KEYS, "dataKey", "sheet"]);
-  assert.deepEqual(keys("ssrm"), ["pageSize", "wsRowIdColumn", "wsRowIdColumns", "enableCharts", "chartView", "gridEvents", "columnsDefs"]);
+  assert.deepEqual(keys("ssrm"), ["pageSize", "wsRowIdColumn", "wsRowIdColumns", "enableCharts", "chartView", "gridEvents", "columnsDefs", "enableCellExpressions"]);
   assert.deepEqual(keys("infinite"), ["showAll", "formatterFn", "wsRowIdColumn", "wsRowIdColumns", "columnsDefs", "enableCellExpressions", "emptyValue", "blockSize", "maxBlocksInCache", "requestParams", "rowsKey", "totalKey", "gridEvents"]);
   assert.deepEqual(keys("sql"), ["serverSide", "pageSize", "gridEvents", "columnsDefs"]);
   for (const { id } of widgets) assert.deepEqual(definitionOf(id).properties.gridEvents.items.enum, GRID_EVENTS, id);

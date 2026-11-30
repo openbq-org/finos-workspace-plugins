@@ -129,7 +129,149 @@
             "type": "aggrid-table",
             "response": {
               "accepts": "json",
-              "description": "Rows as JSON: records, a dict of columns, pandas split, or { columnDefs, rowData, gridOptions }; or { transaction: { add, update, remove } }. data[\"aggrid-table\"] takes OpenBQ's table configuration."
+              "description": "A list of records, a column map, pandas split rows, or an AG Grid envelope with columnDefs, rowData and gridOptions. Grid-event replies may return replacement rows, a transaction, an empty acknowledgment or an error.",
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "columnDefs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "rowData": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "gridOptions": {
+                        "type": "object"
+                      },
+                      "chartView": {
+                        "type": "object"
+                      }
+                    },
+                    "anyOf": [
+                      {
+                        "required": [
+                          "columnDefs"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "rowData"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "columns",
+                      "data"
+                    ],
+                    "properties": {
+                      "columns": {
+                        "type": "array",
+                        "items": {}
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "not": {
+                      "additionalProperties": {
+                        "not": {
+                          "type": "array"
+                        }
+                      }
+                    },
+                    "description": "Column names mapped to arrays of values. Non-array metadata is ignored."
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "data"
+                    ],
+                    "properties": {
+                      "data": {
+                        "type": "object",
+                        "not": {
+                          "additionalProperties": {
+                            "not": {
+                              "type": "array"
+                            }
+                          }
+                        },
+                        "description": "Column names mapped to arrays of values. Non-array metadata is ignored."
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "transaction"
+                    ],
+                    "properties": {
+                      "transaction": {
+                        "type": "object",
+                        "properties": {
+                          "add": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "update": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "remove": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "error"
+                    ],
+                    "properties": {
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "maxProperties": 0,
+                    "description": "An empty acknowledgment to a grid event."
+                  }
+                ]
+              }
             },
             "definition": {
               "type": "object",
@@ -905,7 +1047,8 @@
                         "paramName": {
                           "type": "string",
                           "maxLength": 64,
-                          "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card."
+                          "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card.",
+                          "minLength": 1
                         },
                         "valueField": {
                           "type": "string",
@@ -914,7 +1057,7 @@
                         },
                         "forceUpdate": {
                           "type": "boolean",
-                          "description": "Kept with the click in the card's state; the param is written either way."
+                          "description": "Compatibility flag. Only changed values propagate through the dashboard parameter group."
                         }
                       },
                       "required": [
@@ -2043,7 +2186,135 @@
             "type": "aggrid-ssrm",
             "response": {
               "accepts": "json",
-              "description": "{ columnDefs, gridOptions } for the columns, and { rowData, rowCount, pivotResultFields } for each of the grid's requests, which the widget sends as the JSON body with the command core:data:query. The endpoint is POST."
+              "description": "The first POST can return columnDefs and gridOptions, a rowData page, or both. Paging replies contain rowData, optional rowCount and pivotResultFields (also called pivotFields), or error. Without columnDefs the first rows supply the fields.",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "columnDefs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "gridOptions": {
+                    "type": "object"
+                  },
+                  "rowData": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "rowCount": {
+                    "type": "number"
+                  },
+                  "pivotResultFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "pivotFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "error": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "columnDefs"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "rowData"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "error"
+                    ]
+                  }
+                ],
+                "$defs": {
+                  "streamMessage": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "op"
+                        ],
+                        "properties": {
+                          "op": {
+                            "const": "transaction"
+                          },
+                          "route": {
+                            "type": "array",
+                            "items": {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
+                            }
+                          },
+                          "add": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "update": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "remove": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "addIndex": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "op"
+                        ],
+                        "properties": {
+                          "op": {
+                            "const": "refresh"
+                          },
+                          "route": {
+                            "type": "array",
+                            "items": {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
+                            }
+                          },
+                          "purge": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
             },
             "definition": {
               "type": "object",
@@ -2132,7 +2403,8 @@
                             "cellOnClick"
                           ]
                         },
-                        "description": "Use cellOnClick to write a linked dashboard parameter."
+                        "description": "Use cellOnClick to write a linked dashboard parameter.",
+                        "pattern": "^cellOnClick$"
                       },
                       "renderFnParams": {
                         "type": "object",
@@ -2153,7 +2425,8 @@
                               "paramName": {
                                 "type": "string",
                                 "maxLength": 64,
-                                "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card."
+                                "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card.",
+                                "minLength": 1
                               },
                               "valueField": {
                                 "type": "string",
@@ -2162,7 +2435,7 @@
                               },
                               "forceUpdate": {
                                 "type": "boolean",
-                                "description": "Kept with the click in the card's state; the param is written either way."
+                                "description": "Compatibility flag. Only changed values propagate through the dashboard parameter group."
                               }
                             },
                             "required": [
@@ -2176,6 +2449,10 @@
                     }
                   },
                   "description": "Fields in the server result that set a declared widget parameter when clicked."
+                },
+                "enableCellExpressions": {
+                  "type": "boolean",
+                  "description": "Cell values that start with = are expressions over the row, such as =[quantity] * [price]. Evaluated by the plugin, never as code."
                 }
               },
               "$defs": {
@@ -2446,7 +2723,138 @@
             "type": "aggrid-infinite",
             "response": {
               "accepts": "json",
-              "description": "One block of rows: a list of records, or an object with rows under rowData, rows, items, results, records, value or data and an optional total. A short block ends the table."
+              "description": "A row block as records, pandas split data, a column map, or an envelope with rowData, rows, items, results, records, value or data. An optional total or end marker ends paging. rowsKey and totalKey can select other paths.",
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "rowData": {
+                        "type": [
+                          "array",
+                          "object"
+                        ],
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "rows": {
+                        "type": [
+                          "array",
+                          "object"
+                        ],
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "items": {
+                        "type": [
+                          "array",
+                          "object"
+                        ],
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "results": {
+                        "type": [
+                          "array",
+                          "object"
+                        ],
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "records": {
+                        "type": [
+                          "array",
+                          "object"
+                        ],
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "value": {
+                        "type": [
+                          "array",
+                          "object"
+                        ],
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "data": {
+                        "type": [
+                          "array",
+                          "object"
+                        ],
+                        "items": {
+                          "type": [
+                            "object",
+                            "array"
+                          ]
+                        }
+                      },
+                      "columns": {
+                        "type": "array",
+                        "items": {}
+                      },
+                      "columnDefs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "gridOptions": {
+                        "type": "object"
+                      },
+                      "rowCount": {
+                        "type": "number"
+                      },
+                      "lastRow": {
+                        "type": "number"
+                      },
+                      "total": {
+                        "type": "number"
+                      },
+                      "totalCount": {
+                        "type": "number"
+                      },
+                      "total_count": {
+                        "type": "number"
+                      },
+                      "count": {
+                        "type": "number"
+                      },
+                      "totalRecords": {
+                        "type": "number"
+                      },
+                      "@odata.count": {
+                        "type": "number"
+                      },
+                      "hasMore": {
+                        "type": "boolean"
+                      },
+                      "has_more": {
+                        "type": "boolean"
+                      },
+                      "next": {
+                        "description": "A null next marker ends the table."
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ],
+                "description": "A block of records, pandas split data, or a column map. Custom rowsKey and totalKey paths can select rows and counts from other fields. The first response can also describe columns. Without a total, a short block, a false hasMore or has_more, or a null next marker ends the table."
+              }
             },
             "definition": {
               "type": "object",
@@ -2989,7 +3397,8 @@
                         "paramName": {
                           "type": "string",
                           "maxLength": 64,
-                          "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card."
+                          "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card.",
+                          "minLength": 1
                         },
                         "valueField": {
                           "type": "string",
@@ -2998,7 +3407,7 @@
                         },
                         "forceUpdate": {
                           "type": "boolean",
-                          "description": "Kept with the click in the card's state; the param is written either way."
+                          "description": "Compatibility flag. Only changed values propagate through the dashboard parameter group."
                         }
                       },
                       "required": [
@@ -3346,7 +3755,165 @@
             "type": "aggrid-streaming",
             "response": {
               "accepts": "json",
-              "description": "The first rows, as for aggrid-table, every row with an id. data.streamEndpoint is a WebSocket of JSON messages {op: snapshot, rows}, {op: upsert, rows} and {op: remove, ids}."
+              "description": "Initial rows use the table snapshot formats. data.streamEndpoint carries WebSocket JSON: snapshot or upsert with keyed rows, remove with ids, or a plain record or list of records, which can omit IDs for a tape.",
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "columnDefs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "rowData": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "gridOptions": {
+                        "type": "object"
+                      },
+                      "chartView": {
+                        "type": "object"
+                      }
+                    },
+                    "anyOf": [
+                      {
+                        "required": [
+                          "columnDefs"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "rowData"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "columns",
+                      "data"
+                    ],
+                    "properties": {
+                      "columns": {
+                        "type": "array",
+                        "items": {}
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "not": {
+                      "additionalProperties": {
+                        "not": {
+                          "type": "array"
+                        }
+                      }
+                    },
+                    "description": "Column names mapped to arrays of values. Non-array metadata is ignored."
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "data"
+                    ],
+                    "properties": {
+                      "data": {
+                        "type": "object",
+                        "not": {
+                          "additionalProperties": {
+                            "not": {
+                              "type": "array"
+                            }
+                          }
+                        },
+                        "description": "Column names mapped to arrays of values. Non-array metadata is ignored."
+                      }
+                    }
+                  }
+                ],
+                "$defs": {
+                  "streamMessage": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "op",
+                          "rows"
+                        ],
+                        "properties": {
+                          "op": {
+                            "enum": [
+                              "snapshot",
+                              "upsert"
+                            ]
+                          },
+                          "rows": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "op",
+                          "ids"
+                        ],
+                        "properties": {
+                          "op": {
+                            "const": "remove"
+                          },
+                          "ids": {
+                            "type": "array",
+                            "items": {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "not": {
+                          "required": [
+                            "op"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
             },
             "definition": {
               "type": "object",
@@ -4132,7 +4699,8 @@
                         "paramName": {
                           "type": "string",
                           "maxLength": 64,
-                          "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card."
+                          "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card.",
+                          "minLength": 1
                         },
                         "valueField": {
                           "type": "string",
@@ -4141,7 +4709,7 @@
                         },
                         "forceUpdate": {
                           "type": "boolean",
-                          "description": "Kept with the click in the card's state; the param is written either way."
+                          "description": "Compatibility flag. Only changed values propagate through the dashboard parameter group."
                         }
                       },
                       "required": [
@@ -5137,7 +5705,83 @@
             "type": "aggrid-file",
             "response": {
               "accepts": "file",
-              "description": "The file itself: CSV, TSV, JSON, .xlsx or .parquet, named by Content-Disposition or the URL. A JSON answer may also carry a file ({ file: { name, base64 | text } }, { csv }, { tsv }) or be rows. data[\"aggrid-file\"] takes the table configuration, dataKey and sheet."
+              "description": "Raw CSV, TSV, delimited text, JSON, XLSX or Parquet bytes, named by Content-Disposition or URL. The host passes {file: {name, mime, base64}}. With a JSON MIME type or .json filename, the file may hold records or a JSON file, csv or tsv wrapper.",
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "file"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "mime": {
+                            "type": "string"
+                          },
+                          "base64": {
+                            "type": "string",
+                            "contentEncoding": "base64"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "anyOf": [
+                          {
+                            "required": [
+                              "base64"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "text"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "csv": {
+                        "type": "string"
+                      },
+                      "tsv": {
+                        "type": "string"
+                      }
+                    },
+                    "anyOf": [
+                      {
+                        "required": [
+                          "csv"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "tsv"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "description": "A single record, column map, or JSON object containing rows at dataKey."
+                  }
+                ],
+                "description": "FINOS Workspace wraps the raw response bytes as file.name, file.mime, and file.base64. When the file contains JSON, it can contain records or any of these JSON file wrappers."
+              }
             },
             "definition": {
               "type": "object",
@@ -5923,7 +6567,8 @@
                         "paramName": {
                           "type": "string",
                           "maxLength": 64,
-                          "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card."
+                          "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card.",
+                          "minLength": 1
                         },
                         "valueField": {
                           "type": "string",
@@ -5932,7 +6577,7 @@
                         },
                         "forceUpdate": {
                           "type": "boolean",
-                          "description": "Kept with the click in the card's state; the param is written either way."
+                          "description": "Compatibility flag. Only changed values propagate through the dashboard parameter group."
                         }
                       },
                       "required": [
@@ -6940,7 +7585,350 @@
             "type": "aggrid-sql",
             "response": {
               "accepts": "json",
-              "description": "{ schema: { engine, tables }, columns, rows, truncated, elapsedMs } or { error } for the query in the sql body param. The endpoint is POST."
+              "description": "Declare a sql or query text parameter for the statement. Paged queries use POST. Replies may be a database schema alone, columns and rows, JSON records, a server-side page with rowData and optional rowCount and columnDefs, or an error.",
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "schema"
+                    ],
+                    "properties": {
+                      "schema": {
+                        "type": "object",
+                        "required": [
+                          "tables"
+                        ],
+                        "properties": {
+                          "engine": {
+                            "type": "string"
+                          },
+                          "tables": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "name"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "schema": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "file": {
+                                  "type": "string"
+                                },
+                                "columns": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": [
+                                      "name"
+                                    ],
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "skipped": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "columns",
+                      "rows"
+                    ],
+                    "properties": {
+                      "schema": {
+                        "type": "object",
+                        "required": [
+                          "tables"
+                        ],
+                        "properties": {
+                          "engine": {
+                            "type": "string"
+                          },
+                          "tables": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "name"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "schema": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "file": {
+                                  "type": "string"
+                                },
+                                "columns": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": [
+                                      "name"
+                                    ],
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "skipped": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "truncated": {
+                        "type": "boolean"
+                      },
+                      "elapsedMs": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "columns": {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "name"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "rows": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "rowData"
+                    ],
+                    "properties": {
+                      "schema": {
+                        "type": "object",
+                        "required": [
+                          "tables"
+                        ],
+                        "properties": {
+                          "engine": {
+                            "type": "string"
+                          },
+                          "tables": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "name"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "schema": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "file": {
+                                  "type": "string"
+                                },
+                                "columns": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": [
+                                      "name"
+                                    ],
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "skipped": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "truncated": {
+                        "type": "boolean"
+                      },
+                      "elapsedMs": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "rowData": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "rowCount": {
+                        "type": "number"
+                      },
+                      "pivotResultFields": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "pivotFields": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "columnDefs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "error"
+                    ],
+                    "properties": {
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "columns",
+                      "data"
+                    ],
+                    "properties": {
+                      "columns": {
+                        "type": "array",
+                        "items": {}
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "not": {
+                      "additionalProperties": {
+                        "not": {
+                          "type": "array"
+                        }
+                      }
+                    },
+                    "description": "Column names mapped to arrays of values. Non-array metadata is ignored."
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "data"
+                    ],
+                    "properties": {
+                      "data": {
+                        "type": "object",
+                        "not": {
+                          "additionalProperties": {
+                            "not": {
+                              "type": "array"
+                            }
+                          }
+                        },
+                        "description": "Column names mapped to arrays of values. Non-array metadata is ignored."
+                      }
+                    }
+                  }
+                ]
+              }
             },
             "definition": {
               "type": "object",
@@ -7010,7 +7998,8 @@
                             "cellOnClick"
                           ]
                         },
-                        "description": "Use cellOnClick to write a linked dashboard parameter."
+                        "description": "Use cellOnClick to write a linked dashboard parameter.",
+                        "pattern": "^cellOnClick$"
                       },
                       "renderFnParams": {
                         "type": "object",
@@ -7031,7 +8020,9 @@
                               "paramName": {
                                 "type": "string",
                                 "maxLength": 64,
-                                "description": "A param the widget declares in its params. Give it \"show\": false to keep it off the card."
+                                "description": "A declared dashboard parameter. The sql and query transport parameters are reserved for the statement.",
+                                "pattern": "^(?!(?:sql|query)$)[\\s\\S]+$",
+                                "minLength": 1
                               },
                               "valueField": {
                                 "type": "string",
@@ -7040,7 +8031,7 @@
                               },
                               "forceUpdate": {
                                 "type": "boolean",
-                                "description": "Kept with the click in the card's state; the param is written either way."
+                                "description": "Compatibility flag. Only changed values propagate through the dashboard parameter group."
                               }
                             },
                             "required": [

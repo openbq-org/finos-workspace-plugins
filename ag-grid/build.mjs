@@ -4,6 +4,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { copyLicenses, duckdbExtensionFiles } from "./duckdb-assets.mjs";
+import { widgetsSchemaOf } from "./widgets-schema.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -29,6 +30,7 @@ for (const [target, source] of Object.entries(FILES)) {
 for (const [name, bytes] of Object.entries(extensions)) {
   writeFileSync(join(out, "assets", name), bytes, { flag: "wx" });
 }
+writeFileSync(join(out, "assets", "widgets.schema.json"), `${JSON.stringify(widgetsSchemaOf(manifest), null, 2)}\n`);
 cpSync(join(root, "src/skills"), join(out, "skills"), { recursive: true });
 
 const bundled = await build({

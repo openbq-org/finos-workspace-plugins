@@ -1,3 +1,4 @@
+import base64
 import json
 import sys
 from pathlib import Path
@@ -30,15 +31,20 @@ def handles() -> dict:
     return {h["type"]: h for w in manifest["contributes"]["widgets"] for h in w.get("handles", [])}
 
 
-def call(client, widget: dict, **body) -> dict:
+def call(client, widget: dict, **body):
     if widget.get("method") == "POST":
         sent = {k: v for k, v in {**params(widget), **body}.items() if v != ""}
         answer = client.post(widget["endpoint"], json=sent) if sent else client.post(widget["endpoint"])
     else:
         answer = client.get(widget["endpoint"], params=params(widget))
     assert answer.status_code == 200, widget["endpoint"]
-    if "json" not in answer.headers.get("content-type", ""):
-        return {"file": answer.content}
+    mime = answer.headers.get("content-type", "").split(";", 1)[0]
+    if "json" not in mime:
+        return {"file": {
+            "name": widget["endpoint"].rsplit("/", 1)[-1],
+            "mime": mime,
+            "base64": base64.b64encode(answer.content).decode("ascii"),
+        }}
     return answer.json()
 
 
@@ -57,7 +63,7 @@ def request(**extra) -> dict:
     return {**base, **extra}
 
 
-def test_every_widget_answers_and_follows_the_plugins_definition(client):
+def test_every_widget_follows_the_plugins_definition_and_response_schema(client):
     jsonschema = pytest.importorskip("jsonschema")
     known = handles()
     widgets = client.get("/widgets.json").json()
@@ -68,7 +74,9 @@ def test_every_widget_answers_and_follows_the_plugins_definition(client):
         definition = (widget.get("data") or {}).get(widget["type"])
         if definition is not None:
             jsonschema.validate(definition, handle["definition"])
-        assert call(client, widget), key
+        response = call(client, widget)
+        assert response, key
+        jsonschema.validate(response, handle["response"]["schema"])
 
 
 def test_widgets_that_query_their_endpoint_post_with_no_param_of_their_own(client):
@@ -210,15 +218,26 @@ def test_sql_runs_one_read_and_refuses_the_rest(client):
 
 
 def test_the_streams_send_snapshots_upserts_removals_and_transactions(client, monkeypatch):
+    jsonschema = pytest.importorskip("jsonschema")
+    schemas = {name: handles()[name]["response"]["schema"]["$defs"]["streamMessage"] for name in ("aggrid-streaming", "aggrid-ssrm")}
     monkeypatch.setattr(instruments, "TICK_SECONDS", 0)
     monkeypatch.setattr(instruments, "TRANSACTION_SECONDS", 0)
+    monkeypatch.setattr(instruments, "TAPE_SECONDS", 0)
     with client.websocket_connect("/ag-grid/instruments/stream") as socket:
         snapshot = json.loads(socket.receive_text())
         assert snapshot["op"] == "snapshot" and len(snapshot["rows"]) == instruments.START_COUNT
-        ops = {json.loads(socket.receive_text())["op"] for _ in range(40)}
+        updates = [json.loads(socket.receive_text()) for _ in range(40)]
+    for message in [snapshot, *updates]:
+        jsonschema.validate(message, schemas["aggrid-streaming"])
+    ops = {message["op"] for message in updates}
     assert {"upsert", "remove"} <= ops
+    with client.websocket_connect("/ag-grid/tape/stream") as socket:
+        message = json.loads(socket.receive_text())
+    jsonschema.validate(message, schemas["aggrid-streaming"])
+    assert all("id" not in row and "op" not in row for row in (message if isinstance(message, list) else [message]))
     with client.websocket_connect("/ag-grid/trades/updates") as socket:
         message = json.loads(socket.receive_text())
+    jsonschema.validate(message, schemas["aggrid-ssrm"])
     assert message["op"] == "transaction" and message["route"] == [] and len(message["update"]) == 20
 
 

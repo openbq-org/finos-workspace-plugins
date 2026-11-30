@@ -191,6 +191,31 @@ match the exact returned column names. SQL result columns can use unique aliases
 use a separate parameter from the `sql` or `query` parameter that carries the statement.
 This action works independently of the `gridEvents` POST option.
 
+### Validate an AG Grid widget catalog
+
+The package includes `assets/widgets.schema.json`, a Draft-07 schema for catalog entries of
+the six AG Grid types. Point the catalog's `$schema` at that file to use it in an editor. It combines
+Workspace's standard widget and parameter schemas with the plugin's `data["<type>"]` and
+JSON response schemas. The schema flags missing SQL statement parameters and GET endpoints
+that need POST for paging or grid events.
+
+From this directory, generate the schema or check an existing catalog:
+
+```sh
+npm run --silent schema > widgets.schema.json
+npm run check:widgets -- /path/to/widgets.json
+```
+
+The checker also resolves `groupBy.paramName` and Infinite `requestParams` against the widget's
+declared parameters. The generated file exposes `#/definitions/Response_<type>` for endpoint
+tests and `#/definitions/Response_<type>_streamMessage` for Streaming and Server-side socket
+messages. Workspace's Connections screen continues to use
+its own organization schema and imports the plugin's `data["<type>"]` definitions from the
+manifest. Run the checker to catch AG Grid's full-entry rules before registering a catalog.
+
+The base in `schema/workspace.json` contains the generic plugin widget, parameter and MCP
+definitions from Workspace's schema composer at `c70121c8bd1f62e3dd592615e51c8973fc9142cf`.
+
 ## The table widget (`aggrid-table`)
 
 The endpoint returns the rows in any of these shapes:

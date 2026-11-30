@@ -73,8 +73,8 @@ reaches it through `host.docker.internal`; on Linux, listen on `0.0.0.0`.
 .venv/bin/python -m pytest -q tests
 ```
 
-The tests check every widget's configuration against the plugin's `definition` in
-`../src/plugin.json`, so a change to the definition that breaks an example fails here. They also
+The tests check every widget's configuration and example endpoint response against the plugin's
+`definition` and `response.schema` in `../src/plugin.json`. They also
 check that the widgets that post their state declare it as a hidden body param, and they exercise
 the edit event, the server-side requests with grouping, aggregation and pivot, the infinite
 answers in their three shapes, the streams and the SQL guard.
