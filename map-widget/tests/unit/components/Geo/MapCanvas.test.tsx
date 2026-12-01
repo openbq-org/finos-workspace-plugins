@@ -15,6 +15,13 @@ vi.mock("~/components/Geo/useMapData", () => ({
   useBasemap: () => null,
   useHeldArchives: () => true,
 }));
+vi.mock("~/lib/geo/boundaryShapes", () => ({
+  boundaryKey: vi.fn(async (id: string) => id),
+  loadBoundaryShapes: vi.fn(async (id: string) => {
+    const shapes = { type: "FeatureCollection", features: [] };
+    return id === "cities" ? { id, key: id, points: shapes } : { id, key: id, outlines: shapes };
+  }),
+}));
 const rowRenders = vi.hoisted(() => new Map<string, number>());
 vi.mock("~/components/Geo/LayerSwatch", () => ({
   LayerSwatch: ({ layer }: { layer: { id: string } }) => {
@@ -492,9 +499,10 @@ describe("a map that says what it opens with", () => {
     vi.useRealTimers();
   });
 
-  it("has its boundary layer on in the panel of an untouched map, and stores nothing for it", () => {
+  it("has its boundary layer on in the panel of an untouched map, and stores nothing for it", async () => {
     const onViewChange = vi.fn();
     const { map } = mount({ spec: ASKS, onViewChange });
+    await act(async () => {});
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     fireEvent.click(screen.getByRole("button", { name: "Layers" }));
     expect(states().checked).toBe(true);
@@ -506,13 +514,15 @@ describe("a map that says what it opens with", () => {
     expect(onViewChange).not.toHaveBeenCalled();
   });
 
-  it("keeps what the reader switches: the layer of the map off, another on", () => {
+  it("keeps what the reader switches: the layer of the map off, another on", async () => {
     const onViewChange = vi.fn();
     mount({ spec: ASKS, onViewChange });
+    await act(async () => {});
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     fireEvent.click(screen.getByRole("button", { name: "Layers" }));
     fireEvent.click(states());
     fireEvent.click(screen.getByLabelText("Cities"));
+    await act(async () => {});
     expect(states().checked).toBe(false);
     pass(5_000);
     expect(onViewChange).toHaveBeenLastCalledWith({

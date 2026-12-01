@@ -97,6 +97,7 @@ describe("the boundary layers of a drawn map", () => {
     expect(drawn(fake)).toEqual(["boundary:countries:line"]);
     expect(fake.addedSources.has(boundarySource("us-states"))).toBe(false);
     expect(result.current.drawn).toBe("countries");
+    await act(async () => {});
   });
 
   it("adds its layers again to a new style, which has none of them", async () => {
