@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { startBackend, WIDGETS } from "./backend.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const SHOTS = join(here, "../screenshots");
+const SHOTS = join(here, "../.screenshots");
 
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 8012);

@@ -1,0 +1,30 @@
+{
+  "name": "workspace-plugin-ag-grid",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Six FINOS Workspace widgets built on AG Grid Enterprise: table, server-side, infinite, streaming, file, and SQL",
+  "author": "dlee-bq",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "verify": "node ../scripts/verify.mjs",
+    "install:workspace": "node ../scripts/install.mjs",
+    "dev:workspace": "node ../scripts/sync-dev.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
+    "ag-charts-enterprise": "12.3.0",
+    "ag-grid-enterprise": "34.3.0",
+    "prismjs": "1.30.0"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "jsdom": "30.1.3",
+    "sane-topojson": "4.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

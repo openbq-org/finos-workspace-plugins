@@ -1,0 +1,64 @@
+name: AgGrid
+
+on:
+  push:
+    branches: [main]
+    paths: [ag-grid/**, scripts/**, .github/workflows/ag-grid.yml]
+  pull_request:
+    paths: [ag-grid/**, scripts/**, .github/workflows/ag-grid.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  ag-grid:
+    name: AgGrid
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ag-grid
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.12.1
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - run: npm run verify
+
+  backend:
+    name: AgGrid plugin backend
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      AG_GRID_TEST_POSTGRES: postgresql://postgres@localhost:5432/postgres
+    defaults:
+      run:
+        working-directory: ag-grid/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - run: .venv/bin/python -m pytest -q tests
+
+  example-backend:
+    name: AgGrid example backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ag-grid/example-backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.12.1
+      - run: npm ci --ignore-scripts
+        working-directory: ag-grid
+      - run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - run: .venv/bin/python -m pytest -q tests

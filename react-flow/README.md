@@ -215,7 +215,7 @@ Drawing needs a browser, which the next section uses.
 ## Screenshots
 
 `e2e/screenshots.spec.mjs` drives a running Workspace with Playwright and writes the images in
-`screenshots/` at twice the page's resolution: the three example diagrams on a dashboard, the Add
+`.screenshots/`, which is not tracked, at twice the page's resolution: the three example diagrams on a dashboard, the Add
 node button with its tooltip, the result of Add node, the selection bar for a box and for an
 arrow, the card's options menu with Revert to source, and the same dashboard in light mode. It
 checks that every diagram is centred in its card, and that what the bar sets is still there after

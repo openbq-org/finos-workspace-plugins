@@ -24,5 +24,5 @@ if (!existsSync(destination)) {
 for (const name of readdirSync(destination)) rmSync(join(destination, name), { recursive: true, force: true });
 cpSync(source, destination, { recursive: true });
 const manifest = JSON.parse(readFileSync(join(destination, "plugin.json"), "utf8"));
-writeFileSync(join(destination, "plugin.json"), `${JSON.stringify({ ...manifest, version }, null, 2)}\n`);
+writeFileSync(join(destination, "plugin.json"), `${JSON.stringify({ ...manifest, version })}\n`);
 console.log(`synced dist/${id}/${pkg.version} into ${destination} as ${version}`);

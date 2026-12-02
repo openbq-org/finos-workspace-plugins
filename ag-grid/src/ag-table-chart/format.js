@@ -1,0 +1,116 @@
+/*  `formatterFn`, `decimalPlaces`, `prefix` and `suffix`, as value formatters. */
+
+export const FORMATTERS = ["int", "none", "percent", "normalized", "normalizedPercent", "dateToYear", "compact"];
+
+const MAGNITUDES = [
+  [1e12, "T"],
+  [1e9, "B"],
+  [1e6, "M"],
+];
+
+/** A number of a million or more as M, B or T with `decimals` places, such as 45.00B; null below a million. */
+export function abbreviated(number, decimals, locale) {
+  const size = Math.abs(number);
+  const found = MAGNITUDES.find(([at]) => size >= at);
+  if (!found) return null;
+  return `${numberFormat(locale, decimals, decimals).format(number / found[0])}${found[1]}`;
+}
+
+/** At most this many characters of a text show in a cell; the rest is in its tooltip. */
+export const MAX_CELL_TEXT = 200;
+
+export function clipped(text) {
+  const value = String(text);
+  return value.length > MAX_CELL_TEXT ? `${value.slice(0, MAX_CELL_TEXT - 1)}…` : value;
+}
+
+const DEFAULT_DECIMALS = 2;
+const formats = new Map();
+
+function numberFormat(locale, minimumFractionDigits, maximumFractionDigits, grouping = true) {
+  const key = `${locale}|${minimumFractionDigits}|${maximumFractionDigits}|${grouping}`;
+  let format = formats.get(key);
+  if (!format) {
+    try {
+      format = new Intl.NumberFormat(locale || undefined, { minimumFractionDigits, maximumFractionDigits, useGrouping: grouping });
+    } catch {
+      format = new Intl.NumberFormat(undefined, { minimumFractionDigits, maximumFractionDigits, useGrouping: grouping });
+    }
+    formats.set(key, format);
+  }
+  return format;
+}
+
+function toNumber(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+export function yearOf(value) {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : String(value.getUTCFullYear());
+  if (typeof value === "number" && Number.isInteger(value) && value > 999 && value < 10000) return String(value);
+  if (typeof value === "string") {
+    const match = /^(\d{4})/.exec(value.trim());
+    if (match) return match[1];
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : String(parsed.getUTCFullYear());
+  }
+  return null;
+}
+
+/**
+ * Formats one value for the table.
+ * `options`: { formatterFn, decimalPlaces, prefix, suffix, locale, decimals, abbreviate, emptyValue }.
+ * `abbreviate` shows numbers without a formatterFn of their own like `compact`.
+ */
+export function formatValue(value, options = {}) {
+  if (value === null || value === undefined || value === "") return typeof options.emptyValue === "string" ? options.emptyValue : "";
+  const { decimalPlaces, prefix = "", suffix = "", locale } = options;
+  const formatterFn = options.formatterFn ?? (options.abbreviate ? "compact" : undefined);
+  const wrap = (text) => `${prefix}${text}${suffix}`;
+
+  if (formatterFn === "dateToYear") return wrap(yearOf(value) ?? String(value));
+
+  const number = toNumber(value);
+  if (number === null) return wrap(String(value));
+
+  const fixed = Number.isInteger(decimalPlaces) ? decimalPlaces : null;
+  const decimals = fixed ?? (Number.isInteger(options.decimals) ? options.decimals : DEFAULT_DECIMALS);
+
+  switch (formatterFn) {
+    case "none":
+      return wrap(fixed === null ? String(number) : number.toFixed(fixed));
+    case "int":
+      return wrap(numberFormat(locale, 0, fixed ?? 0).format(fixed === null ? Math.round(number) : number));
+    case "percent":
+      return wrap(`${numberFormat(locale, decimals, decimals).format(number)}%`);
+    case "normalized":
+      return wrap(numberFormat(locale, decimals, decimals).format(number * 100));
+    case "normalizedPercent":
+      return wrap(`${numberFormat(locale, decimals, decimals).format(number * 100)}%`);
+    case "compact": {
+      const short = abbreviated(number, decimals, locale);
+      if (short) return wrap(short);
+      if (fixed !== null) return wrap(numberFormat(locale, fixed, fixed).format(number));
+      return wrap(Number.isInteger(number) ? numberFormat(locale, 0, 0).format(number) : numberFormat(locale, decimals, decimals).format(number));
+    }
+    default: {
+      if (fixed !== null) return wrap(numberFormat(locale, fixed, fixed).format(number));
+      return wrap(Number.isInteger(number)
+        ? numberFormat(locale, 0, 0).format(number)
+        : numberFormat(locale, decimals, decimals).format(number));
+    }
+  }
+}
+
+export function titleCase(text) {
+  return String(text)
+    .toLowerCase()
+    .replace(/(^|[\s_\-/(])(\p{L})/gu, (_, sep, letter) => `${sep}${letter.toUpperCase()}`);
+}
+
+/** `revenue_growth` -> `Revenue Growth`, the default header. */
+export function headerFromField(field) {
+  return titleCase(String(field).replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"));
+}

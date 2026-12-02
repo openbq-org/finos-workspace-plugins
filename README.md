@@ -5,6 +5,7 @@ package, `dist/<plugin id>/<version>/`, which a deployment places in its plugins
 
 | Folder | Plugin | Widget types |
 |---|---|---|
+| [`ag-grid/`](ag-grid/README.md) | AgGrid | `aggrid-table`, `aggrid-ssrm`, `aggrid-infinite`, `aggrid-streaming`, `aggrid-file`, `aggrid-sql`: AG Grid Enterprise with integrated charts |
 | [`map-widget/`](map-widget/README.md) | Map | `map`: points, regions, shapes and flows from a backend's rows, GeoJSON or KML, on a MapLibre GL JS map with layers, a legend, drawing and measuring |
 | [`marquee/`](marquee/README.md) | Marquee | `marquee`: scrolling text, headlines and prices in four directions and four behaviors, kept current by a WebSocket stream, a refreshed endpoint or the AI agent |
 | [`mermaid/`](mermaid/README.md) | Mermaid | `mermaid`: flowcharts, sequence, class, state, ER, Gantt and the other Mermaid diagrams, with zoom, pan and SVG and PNG export; pies drawn as a donut |
