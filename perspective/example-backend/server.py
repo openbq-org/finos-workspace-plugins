@@ -71,7 +71,7 @@ WIDGETS = {
         "perspective-streaming: quotes that tick, with symbols that leave and join the watchlist, keyed by symbol",
         "perspective-streaming",
         "/perspective/quotes",
-        data={"perspective-streaming": {"index": "symbol", "plugin": "Datagrid", "sort": [["symbol", "asc"]]}, "streamEndpoint": "/perspective/quotes/stream"},
+        data={"perspective-streaming": {"index": "symbol", "schema": {"bid": "float", "ask": "float", "last": "float", "change": "float"}, "plugin": "Datagrid", "sort": [["symbol", "asc"]]}, "streamEndpoint": "/perspective/quotes/stream"},
         gridData={"w": 24, "h": 18},
     ),
     "perspective_orders": widget(
