@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src http://host.test blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline' blob:; img-src data: blob: https://tile.openstreetmap.org https://tiles.versatiles.org; font-src data: blob:; connect-src blob:"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      html, body, #root { height: 100%; margin: 0; }
+      #root { position: relative; width: 1100px; height: 700px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="http://host.test/host.js"></script>
+  </body>
+</html>

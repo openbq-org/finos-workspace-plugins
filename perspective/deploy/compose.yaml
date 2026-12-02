@@ -1,0 +1,73 @@
+name: perspective
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  perspective-backend:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: deploy/backend/Dockerfile
+      args:
+        PERSPECTIVE_VERSION: ${PERSPECTIVE_VERSION:?set PERSPECTIVE_VERSION to the plugin version}
+    image: perspective-backend:${PERSPECTIVE_VERSION}
+    environment:
+      PERSPECTIVE_API: http://perspective-gateway:8083
+      PERSPECTIVE_ORIGIN: ${PERSPECTIVE_ORIGIN:?set PERSPECTIVE_ORIGIN to the origin of the Workspace web app}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/.workspace/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    tmpfs: ["/tmp:size=64m,noexec,nosuid"]
+    mem_limit: 512m
+    pids_limit: 128
+    networks: [plugin-rpc]
+
+  perspective-duckdb:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: deploy/duckdb/Dockerfile
+    image: perspective-duckdb:${PERSPECTIVE_VERSION}
+    environment:
+      PERSPECTIVE_SOURCES: ${PERSPECTIVE_SOURCES:-}
+      PERSPECTIVE_SECRETS: ${PERSPECTIVE_SECRETS:-}
+    tmpfs: ["/tmp:size=64m,noexec,nosuid", "/work:size=${PERSPECTIVE_WORK_SIZE:-2g},noexec,nosuid,uid=65534,gid=65534"]
+    volumes:
+      - ${PERSPECTIVE_DATA_DIR:-./data}:/data:ro
+      - ${PERSPECTIVE_CONFIG_DIR:-./config}:/config:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8091), 3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    mem_limit: 2g
+    pids_limit: 128
+    networks: [data, egress]
+
+  perspective-gateway:
+    <<: *hardened
+    image: nginx:1.31.8-alpine@sha256:785835ea65db4bba6f021acc0f3be91b0fef76a53fe41f8588c6698d2aed0606
+    user: "101:101"
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    mem_limit: 64m
+    pids_limit: 32
+    volumes:
+      - ./gateway.conf:/etc/nginx/nginx.conf:ro
+    networks: [workspace, plugin-rpc, data]
+
+networks:
+  plugin-rpc:
+    internal: true
+  data:
+    internal: true
+  egress: {}
+  workspace:
+    external: true
+    name: ${WORKSPACE_NETWORK:?set WORKSPACE_NETWORK to the FINOS Workspace stack's network}

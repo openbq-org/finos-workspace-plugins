@@ -1,0 +1,2489 @@
+[
+  {
+    "name": "Datagrid",
+    "category": "Basic",
+    "slots": [
+      "Columns"
+    ],
+    "min_columns": 0,
+    "max_columns": null,
+    "group_by_role": null,
+    "split_by_role": null,
+    "group_rollup_modes": [
+      "rollup",
+      "flat",
+      "total"
+    ],
+    "split_rollup_modes": [
+      "flat",
+      "rollup"
+    ],
+    "options": [
+      {
+        "key": "edit_mode",
+        "type": "enum",
+        "values": [
+          "EDIT",
+          "READ_ONLY",
+          "SELECT_ROW",
+          "SELECT_COLUMN",
+          "SELECT_REGION",
+          "SELECT_ROW_TREE"
+        ],
+        "default": "READ_ONLY"
+      },
+      {
+        "key": "scroll_lock",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "column_menus",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "font_family",
+        "type": "string",
+        "default": "inherit"
+      },
+      {
+        "key": "font_size",
+        "type": "integer",
+        "default": 12,
+        "minimum": 4,
+        "maximum": 96
+      },
+      {
+        "key": "bold",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "italic",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "align",
+        "type": "enum",
+        "values": [
+          "left",
+          "center",
+          "right"
+        ]
+      },
+      {
+        "key": "word_wrap",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "row_height",
+        "type": "integer",
+        "default": 23,
+        "minimum": 8,
+        "maximum": 512
+      },
+      {
+        "key": "zebra_rows",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0
+      }
+    ]
+  },
+  {
+    "name": "X Bar",
+    "category": "Series Charts",
+    "slots": [
+      "X Axis"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "Y Axis",
+    "split_by_role": "Series",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "auto_alt_y_axis",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "include_zero",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay",
+          "last_group_by_grid",
+          "last_group_by_overlay"
+        ],
+        "default": "overlay"
+      },
+      {
+        "key": "series_zoom_mode",
+        "type": "enum",
+        "values": [
+          "dynamic",
+          "fixed"
+        ],
+        "default": "dynamic"
+      },
+      {
+        "key": "line_width_px",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 16
+      },
+      {
+        "key": "point_size_px",
+        "type": "integer",
+        "default": 8,
+        "minimum": 1,
+        "maximum": 32
+      },
+      {
+        "key": "band_inner_frac",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.1,
+        "maximum": 1
+      },
+      {
+        "key": "bar_inner_pad",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0,
+        "maximum": 0.9
+      },
+      {
+        "key": "group_pad",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 2
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Y Bar",
+    "category": "Series Charts",
+    "slots": [
+      "Y Axis"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "X Axis",
+    "split_by_role": "Series",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "auto_alt_y_axis",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "include_zero",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay",
+          "last_group_by_grid",
+          "last_group_by_overlay"
+        ],
+        "default": "overlay"
+      },
+      {
+        "key": "series_zoom_mode",
+        "type": "enum",
+        "values": [
+          "dynamic",
+          "fixed"
+        ],
+        "default": "dynamic"
+      },
+      {
+        "key": "line_width_px",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 16
+      },
+      {
+        "key": "point_size_px",
+        "type": "integer",
+        "default": 8,
+        "minimum": 1,
+        "maximum": 32
+      },
+      {
+        "key": "band_inner_frac",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.1,
+        "maximum": 1
+      },
+      {
+        "key": "bar_inner_pad",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0,
+        "maximum": 0.9
+      },
+      {
+        "key": "group_pad",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 2
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Y Line",
+    "category": "Series Charts",
+    "slots": [
+      "Y Axis"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "X Axis",
+    "split_by_role": "Series",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "auto_alt_y_axis",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "include_zero",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay",
+          "last_group_by_grid",
+          "last_group_by_overlay"
+        ],
+        "default": "overlay"
+      },
+      {
+        "key": "series_zoom_mode",
+        "type": "enum",
+        "values": [
+          "dynamic",
+          "fixed"
+        ],
+        "default": "dynamic"
+      },
+      {
+        "key": "line_width_px",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 16
+      },
+      {
+        "key": "point_size_px",
+        "type": "integer",
+        "default": 8,
+        "minimum": 1,
+        "maximum": 32
+      },
+      {
+        "key": "band_inner_frac",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.1,
+        "maximum": 1
+      },
+      {
+        "key": "bar_inner_pad",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0,
+        "maximum": 0.9
+      },
+      {
+        "key": "group_pad",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 2
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Y Scatter",
+    "category": "Series Charts",
+    "slots": [
+      "Y Axis"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "X Axis",
+    "split_by_role": "Series",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "auto_alt_y_axis",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "include_zero",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay",
+          "last_group_by_grid",
+          "last_group_by_overlay"
+        ],
+        "default": "overlay"
+      },
+      {
+        "key": "series_zoom_mode",
+        "type": "enum",
+        "values": [
+          "dynamic",
+          "fixed"
+        ],
+        "default": "dynamic"
+      },
+      {
+        "key": "line_width_px",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 16
+      },
+      {
+        "key": "point_size_px",
+        "type": "integer",
+        "default": 8,
+        "minimum": 1,
+        "maximum": 32
+      },
+      {
+        "key": "band_inner_frac",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.1,
+        "maximum": 1
+      },
+      {
+        "key": "bar_inner_pad",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0,
+        "maximum": 0.9
+      },
+      {
+        "key": "group_pad",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 2
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Y Area",
+    "category": "Series Charts",
+    "slots": [
+      "Y Axis"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "X Axis",
+    "split_by_role": "Series",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "auto_alt_y_axis",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "include_zero",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay",
+          "last_group_by_grid",
+          "last_group_by_overlay"
+        ],
+        "default": "overlay"
+      },
+      {
+        "key": "series_zoom_mode",
+        "type": "enum",
+        "values": [
+          "dynamic",
+          "fixed"
+        ],
+        "default": "dynamic"
+      },
+      {
+        "key": "line_width_px",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 16
+      },
+      {
+        "key": "point_size_px",
+        "type": "integer",
+        "default": 8,
+        "minimum": 1,
+        "maximum": 32
+      },
+      {
+        "key": "band_inner_frac",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.1,
+        "maximum": 1
+      },
+      {
+        "key": "bar_inner_pad",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0,
+        "maximum": 0.9
+      },
+      {
+        "key": "group_pad",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 2
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "X/Y Scatter",
+    "category": "Cartesian Charts",
+    "slots": [
+      "X Axis",
+      "Y Axis",
+      "Color",
+      "Size",
+      "Label",
+      "Tooltip"
+    ],
+    "min_columns": 2,
+    "max_columns": 10000,
+    "group_by_role": null,
+    "split_by_role": null,
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay"
+        ],
+        "default": "grid"
+      },
+      {
+        "key": "facet_zoom_mode",
+        "type": "enum",
+        "values": [
+          "shared",
+          "independent"
+        ],
+        "default": "shared"
+      },
+      {
+        "key": "line_width_px",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 16
+      },
+      {
+        "key": "point_size_px",
+        "type": "integer",
+        "default": 8,
+        "minimum": 1,
+        "maximum": 32
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "X/Y Line",
+    "category": "Cartesian Charts",
+    "slots": [
+      "X Axis",
+      "Y Axis",
+      "Tooltip"
+    ],
+    "min_columns": 2,
+    "max_columns": 10000,
+    "group_by_role": null,
+    "split_by_role": null,
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay"
+        ],
+        "default": "grid"
+      },
+      {
+        "key": "facet_zoom_mode",
+        "type": "enum",
+        "values": [
+          "shared",
+          "independent"
+        ],
+        "default": "shared"
+      },
+      {
+        "key": "line_width_px",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 16
+      },
+      {
+        "key": "point_size_px",
+        "type": "integer",
+        "default": 8,
+        "minimum": 1,
+        "maximum": 32
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Density",
+    "category": "Cartesian Charts",
+    "slots": [
+      "X Axis",
+      "Y Axis",
+      "Color",
+      "Tooltip"
+    ],
+    "min_columns": 2,
+    "max_columns": 10000,
+    "group_by_role": null,
+    "split_by_role": null,
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay"
+        ],
+        "default": "grid"
+      },
+      {
+        "key": "facet_zoom_mode",
+        "type": "enum",
+        "values": [
+          "shared",
+          "independent"
+        ],
+        "default": "shared"
+      },
+      {
+        "key": "gradient_color_mode",
+        "type": "enum",
+        "values": [
+          "mean",
+          "density",
+          "extreme",
+          "signed"
+        ],
+        "default": "mean"
+      },
+      {
+        "key": "gradient_radius_px",
+        "type": "integer",
+        "default": 32,
+        "minimum": 2,
+        "maximum": 256
+      },
+      {
+        "key": "gradient_intensity",
+        "type": "number",
+        "default": 0.6,
+        "minimum": 0.05,
+        "maximum": 4
+      },
+      {
+        "key": "gradient_heat_max",
+        "type": "number",
+        "default": 4,
+        "minimum": 0.1,
+        "maximum": 64
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Treemap",
+    "category": "Hierarchical Charts",
+    "slots": [
+      "Size",
+      "Color",
+      "Tooltip"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "Hierarchy",
+    "split_by_role": "Facets",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "sidebar"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Sunburst",
+    "category": "Hierarchical Charts",
+    "slots": [
+      "Size",
+      "Color",
+      "Tooltip"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "Hierarchy",
+    "split_by_role": "Facets",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Heatmap",
+    "category": "Hierarchical Charts",
+    "slots": [
+      "Color"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "X Axis",
+    "split_by_role": "Y Axis",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "facet_zoom_mode",
+        "type": "enum",
+        "values": [
+          "shared",
+          "independent"
+        ],
+        "default": "shared"
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "sidebar"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Candlestick",
+    "category": "Financial Charts",
+    "slots": [
+      "Open",
+      "Close",
+      "High",
+      "Low",
+      "Tooltip"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "X Axis",
+    "split_by_role": "Series",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay"
+        ],
+        "default": "overlay"
+      },
+      {
+        "key": "series_zoom_mode",
+        "type": "enum",
+        "values": [
+          "dynamic",
+          "fixed"
+        ],
+        "default": "dynamic"
+      },
+      {
+        "key": "band_inner_frac",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.1,
+        "maximum": 1
+      },
+      {
+        "key": "bar_inner_pad",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0,
+        "maximum": 0.9
+      },
+      {
+        "key": "wick_width_px",
+        "type": "number",
+        "default": 1,
+        "minimum": 0.5,
+        "maximum": 8
+      },
+      {
+        "key": "ohlc_line_width_px",
+        "type": "number",
+        "default": 1,
+        "minimum": 0.5,
+        "maximum": 8
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "OHLC",
+    "category": "Financial Charts",
+    "slots": [
+      "Open",
+      "Close",
+      "High",
+      "Low",
+      "Tooltip"
+    ],
+    "min_columns": 1,
+    "max_columns": 10000,
+    "group_by_role": "X Axis",
+    "split_by_role": "Series",
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay"
+        ],
+        "default": "overlay"
+      },
+      {
+        "key": "series_zoom_mode",
+        "type": "enum",
+        "values": [
+          "dynamic",
+          "fixed"
+        ],
+        "default": "dynamic"
+      },
+      {
+        "key": "band_inner_frac",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.1,
+        "maximum": 1
+      },
+      {
+        "key": "bar_inner_pad",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0,
+        "maximum": 0.9
+      },
+      {
+        "key": "wick_width_px",
+        "type": "number",
+        "default": 1,
+        "minimum": 0.5,
+        "maximum": 8
+      },
+      {
+        "key": "ohlc_line_width_px",
+        "type": "number",
+        "default": 1,
+        "minimum": 0.5,
+        "maximum": 8
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Map Scatter",
+    "category": "Map Charts",
+    "slots": [
+      "Longitude",
+      "Latitude",
+      "Color",
+      "Size",
+      "Label",
+      "Tooltip"
+    ],
+    "min_columns": 2,
+    "max_columns": 10000,
+    "group_by_role": null,
+    "split_by_role": null,
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "numeric_axes",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay"
+        ],
+        "default": "grid"
+      },
+      {
+        "key": "facet_zoom_mode",
+        "type": "enum",
+        "values": [
+          "shared",
+          "independent"
+        ],
+        "default": "shared"
+      },
+      {
+        "key": "point_size_px",
+        "type": "integer",
+        "default": 8,
+        "minimum": 1,
+        "maximum": 32
+      },
+      {
+        "key": "map_tile_provider",
+        "type": "enum",
+        "values": [
+          "osm",
+          "versatiles-satellite"
+        ],
+        "default": "osm"
+      },
+      {
+        "key": "map_tile_alpha",
+        "type": "number",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Map Line",
+    "category": "Map Charts",
+    "slots": [
+      "Longitude",
+      "Latitude",
+      "Tooltip"
+    ],
+    "min_columns": 2,
+    "max_columns": 10000,
+    "group_by_role": null,
+    "split_by_role": null,
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "numeric_axes",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay"
+        ],
+        "default": "grid"
+      },
+      {
+        "key": "facet_zoom_mode",
+        "type": "enum",
+        "values": [
+          "shared",
+          "independent"
+        ],
+        "default": "shared"
+      },
+      {
+        "key": "line_width_px",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 16
+      },
+      {
+        "key": "map_tile_provider",
+        "type": "enum",
+        "values": [
+          "osm",
+          "versatiles-satellite"
+        ],
+        "default": "osm"
+      },
+      {
+        "key": "map_tile_alpha",
+        "type": "number",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Map Density",
+    "category": "Map Charts",
+    "slots": [
+      "Longitude",
+      "Latitude",
+      "Color",
+      "Tooltip"
+    ],
+    "min_columns": 2,
+    "max_columns": 10000,
+    "group_by_role": null,
+    "split_by_role": null,
+    "group_rollup_modes": [
+      "flat"
+    ],
+    "split_rollup_modes": [
+      "flat"
+    ],
+    "options": [
+      {
+        "key": "domain_mode",
+        "type": "enum",
+        "values": [
+          "fit",
+          "expand"
+        ],
+        "default": "expand"
+      },
+      {
+        "key": "numeric_axes",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "facet_mode",
+        "type": "enum",
+        "values": [
+          "grid",
+          "overlay"
+        ],
+        "default": "grid"
+      },
+      {
+        "key": "facet_zoom_mode",
+        "type": "enum",
+        "values": [
+          "shared",
+          "independent"
+        ],
+        "default": "shared"
+      },
+      {
+        "key": "gradient_color_mode",
+        "type": "enum",
+        "values": [
+          "mean",
+          "density",
+          "extreme",
+          "signed"
+        ],
+        "default": "mean"
+      },
+      {
+        "key": "gradient_radius_px",
+        "type": "integer",
+        "default": 32,
+        "minimum": 2,
+        "maximum": 256
+      },
+      {
+        "key": "gradient_intensity",
+        "type": "number",
+        "default": 0.6,
+        "minimum": 0.05,
+        "maximum": 4
+      },
+      {
+        "key": "gradient_heat_max",
+        "type": "number",
+        "default": 4,
+        "minimum": 0.1,
+        "maximum": 64
+      },
+      {
+        "key": "map_tile_provider",
+        "type": "enum",
+        "values": [
+          "osm",
+          "versatiles-satellite"
+        ],
+        "default": "osm"
+      },
+      {
+        "key": "map_tile_alpha",
+        "type": "number",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "sidebar",
+          "none",
+          "floating"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_size_mode",
+        "type": "enum",
+        "values": [
+          "auto",
+          "fixed"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "legend_width_px",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 512
+      },
+      {
+        "key": "legend_height_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 48,
+        "maximum": 1024
+      },
+      {
+        "key": "legend_anchor",
+        "type": "enum",
+        "values": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
+        "default": "top-right"
+      },
+      {
+        "key": "legend_x",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_y",
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "legend_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      },
+      {
+        "key": "tooltip_max_column_px",
+        "type": "integer",
+        "default": 160,
+        "minimum": 40,
+        "maximum": 512
+      },
+      {
+        "key": "tooltip_opacity",
+        "type": "number",
+        "default": 0.8,
+        "minimum": 0,
+        "maximum": 1
+      }
+    ]
+  },
+  {
+    "name": "Summary",
+    "category": "Basic",
+    "slots": [
+      "Columns"
+    ],
+    "min_columns": 0,
+    "max_columns": 100,
+    "group_by_role": null,
+    "split_by_role": null,
+    "group_rollup_modes": [
+      "total"
+    ],
+    "split_rollup_modes": [
+      "flat",
+      "rollup"
+    ],
+    "options": [
+      {
+        "key": "label_position",
+        "type": "enum",
+        "values": [
+          "auto",
+          "top",
+          "bottom",
+          "left",
+          "right",
+          "none"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "value_fit",
+        "type": "enum",
+        "values": [
+          "uniform",
+          "independent"
+        ],
+        "default": "uniform"
+      },
+      {
+        "key": "layout_mode",
+        "type": "enum",
+        "values": [
+          "flat",
+          "hierarchy"
+        ],
+        "default": "flat"
+      },
+      {
+        "key": "grid_columns",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 100
+      },
+      {
+        "key": "grid_rows",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 100
+      },
+      {
+        "key": "font_family",
+        "type": "string",
+        "default": "inherit"
+      },
+      {
+        "key": "bold",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "italic",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "align",
+        "type": "enum",
+        "values": [
+          "left",
+          "center",
+          "right"
+        ]
+      }
+    ]
+  }
+]
