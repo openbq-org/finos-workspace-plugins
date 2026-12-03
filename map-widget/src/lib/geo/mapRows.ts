@@ -57,7 +57,10 @@ export function mapRows(spec: MapSpec, limit = Number.POSITIVE_INFINITY): MapRow
 export const MAP_CONTEXT_ROWS = 300;
 
 export function mapText(raw: unknown, drawn?: unknown, view?: unknown): string {
-  const spec = isReducedMap(raw) ? raw : mapSpec(raw);
+  return specText(isReducedMap(raw) ? raw : mapSpec(raw), drawn, view);
+}
+
+export function specText(spec: MapSpec, drawn?: unknown, view?: unknown): string {
   const shapes = shapeFacts(mapShapes(drawn));
   const summary = mapSummary(spec);
   const total =
