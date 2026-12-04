@@ -1,4 +1,4 @@
-import type { MapPoint, MapRegions, MapShape } from "./mapMarkTypes";
+import type { Marked, MapPoint, MapRegions, MapShape } from "./mapMarkTypes";
 import { mapShapes, shapeFacts } from "./mapShapes";
 import { mapShows } from "./mapShows";
 import { isReducedMap, mapSpec } from "./mapSpec";
@@ -15,11 +15,18 @@ export interface MapRow {
   tag: string;
 }
 
-export function mapRows(spec: MapSpec, limit = Number.POSITIVE_INFINITY): MapRow[] {
-  const rows: MapRow[] = [];
-  const add = (place: string, mark: { label?: string; value?: number; tag?: string }) =>
+export type RowMark = Marked & { size?: number; lat?: number; lon?: number };
+
+export function mapRows(
+  spec: MapSpec,
+  limit = Number.POSITIVE_INFINITY,
+  more?: (mark: RowMark) => Record<string, unknown>,
+): (MapRow & Record<string, unknown>)[] {
+  const rows: (MapRow & Record<string, unknown>)[] = [];
+  const add = (place: string, mark: RowMark) =>
     rows.length < limit &&
     rows.push({
+      ...more?.(mark),
       place,
       label: mark.label ?? "",
       value: mark.value ?? null,

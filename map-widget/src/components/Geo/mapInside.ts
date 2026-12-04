@@ -36,18 +36,18 @@ function holderOf(shape: DrawnShape): Holder {
   return { shape, box: everywhere ? null : [west, south, east, north] };
 }
 
-function held(holders: readonly Holder[], place: Position | null | undefined): boolean {
-  if (!place) return false;
-  const [x, y] = place;
-  for (const { shape, box } of holders) {
-    if (box) {
-      if (y < box[1] - 1e-9 || y > box[3] + 1e-9) continue;
-      const within = (at: number) => at >= box[0] - 1e-9 && at <= box[2] + 1e-9;
-      if (!within(x) && !within(x + 360) && !within(x - 360)) continue;
-    }
-    if (shapeHolds(shape, place)) return true;
+function holds({ shape, box }: Holder, place: Position): boolean {
+  if (box) {
+    const [x, y] = place;
+    if (y < box[1] - 1e-9 || y > box[3] + 1e-9) return false;
+    const within = (at: number) => at >= box[0] - 1e-9 && at <= box[2] + 1e-9;
+    if (!within(x) && !within(x + 360) && !within(x - 360)) return false;
   }
-  return false;
+  return shapeHolds(shape, place);
+}
+
+function held(holders: readonly Holder[], place: Position | null | undefined): boolean {
+  return place ? holders.some((holder) => holds(holder, place)) : false;
 }
 
 function regionPlace(regions: MapRegions, code: string): Position | null {
@@ -70,11 +70,25 @@ export interface InsideMap {
   total: number;
 }
 
-export function insideMap(spec: MapSpec, shapes: readonly DrawnShape[]): InsideMap {
+export function insideMap(
+  spec: MapSpec,
+  shapes: readonly DrawnShape[],
+  by?: Map<object, DrawnShape[]>,
+): InsideMap {
   const holders = shapes.filter(enclosing).map(holderOf);
   if (!holders.length) return { spec, kept: 0, total: 0 };
   let kept = 0;
   let total = 0;
+  const keep = (mark: object, ...places: (Position | null | undefined)[]): boolean => {
+    if (!places.every((place) => held(holders, place))) return false;
+    by?.set(
+      mark,
+      holders
+        .filter((holder) => places.some((place) => place && holds(holder, place)))
+        .map(({ shape }) => shape),
+    );
+    return true;
+  };
   const count = <T>(marks: readonly T[], inside: (mark: T) => boolean): T[] => {
     const left = marks.filter(inside);
     total += marks.length;
@@ -82,17 +96,15 @@ export function insideMap(spec: MapSpec, shapes: readonly DrawnShape[]): InsideM
     return left;
   };
   const points = (marks: readonly MapPoint[]) =>
-    count(marks, (point) => held(holders, [point.lon, point.lat]));
+    count(marks, (point) => keep(point, [point.lon, point.lat]));
   const shaped = (marks: readonly MapShape[]) =>
-    count(marks, (shape) => held(holders, shapePlace(shape)));
+    count(marks, (shape) => keep(shape, shapePlace(shape)));
   const shaded = (regions: MapRegions): MapRegions => ({
     ...regions,
-    items: count(regions.items, (item) =>
-      held(holders, regionPlace(regions, item.code)),
-    ),
+    items: count(regions.items, (item) => keep(item, regionPlace(regions, item.code))),
   });
   const flows = (marks: readonly MapFlow[]) =>
-    count(marks, (flow) => held(holders, flow.from) && held(holders, flow.to));
+    count(marks, (flow) => keep(flow, flow.from, flow.to));
   const layer = (item: MapLayer): MapLayer => {
     switch (item.kind) {
       case "regions":
