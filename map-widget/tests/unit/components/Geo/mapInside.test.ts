@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { insideMap } from "~/components/Geo/mapInside";
-import { mapShapes } from "~/lib/geo/mapShapes";
+import { type DrawnShape, mapShapes } from "~/lib/geo/mapShapes";
 import { mapSpec } from "~/lib/geo/mapSpec";
 
 const [europe, pacific, point] = mapShapes([
@@ -105,6 +105,19 @@ describe("insideMap", () => {
     ]);
     expect(heat.kind === "heat" && heat.points).toHaveLength(1);
     expect({ kept, total }).toEqual({ kept: 6, total: 13 });
+  });
+
+  it("says for each kept mark which shapes hold it, and for a flow the shapes of its ends", () => {
+    const named = new Map<object, DrawnShape[]>();
+    const { spec: left } = insideMap(spec, [europe, pacific], named);
+    const ids = (mark: object | undefined) =>
+      mark && named.get(mark)?.map((shape) => shape.id);
+    const [paris, suva, east] = left.points;
+    expect(ids(paris)).toEqual(["europe"]);
+    expect(ids(suva)).toEqual(["pacific"]);
+    expect(ids(east)).toEqual(["pacific"]);
+    const [flow] = left.layers?.flatMap((layer) => (layer.kind === "flows" ? layer.flows : [])) ?? [];
+    expect(ids(flow)).toEqual(["europe"]);
   });
 
   it("does not change the map it was given", () => {

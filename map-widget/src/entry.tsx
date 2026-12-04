@@ -1,12 +1,12 @@
 import { createRoot } from "react-dom/client";
-import { copilotContext, exportData, exportOptions } from "./exports";
+import { copilotContext, copilotRows, exportData, exportOptions } from "./exports";
 import { bindHost } from "./host";
 import MapWidget from "./MapWidget";
 import type { Model } from "./widget";
 
 export default {
   async initialize() {
-    return { exportOptions, exportData, copilotContext };
+    return { exportOptions, exportData, copilotContext, copilotRows };
   },
   async render({
     model,
