@@ -1,0 +1,33 @@
+{
+  "name": "workspace-plugin-perspective",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A FINOS Workspace widget plugin that gives a backend's tables the Perspective pivot grid and charts",
+  "author": "dlee-bq",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "verify": "node ../scripts/verify.mjs",
+    "install:workspace": "node ../scripts/install.mjs",
+    "dev:workspace": "node ../scripts/sync-dev.mjs",
+    "test": "node --test",
+    "e2e": "playwright test -c e2e/playwright.config.mjs",
+    "schema:probe": "UPDATE_PLUGIN_META=1 playwright test -c e2e/playwright.config.mjs plugins.spec.mjs",
+    "schema": "node schema/generate.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@perspective-dev/client": "5.10.0",
+    "@perspective-dev/server": "5.10.0",
+    "@perspective-dev/viewer": "5.10.0",
+    "@perspective-dev/viewer-charts": "5.10.0",
+    "@perspective-dev/viewer-datagrid": "5.10.0",
+    "@perspective-dev/viewer-summary": "5.10.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "esbuild": "0.28.2"
+  }
+}

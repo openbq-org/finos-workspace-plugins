@@ -1,0 +1,529 @@
+{
+  "view": {
+    "title": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "theme": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "settings": {
+      "type": "boolean",
+      "description": "Open the settings sidebar."
+    },
+    "sort": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "array",
+        "maxItems": 2,
+        "items": {
+          "type": "string",
+          "maxLength": 40
+        }
+      }
+    },
+    "filter": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "array"
+          ],
+          "maxLength": 400,
+          "maxItems": 100,
+          "items": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ],
+            "maxLength": 400
+          }
+        },
+        "minItems": 2
+      },
+      "description": "Each filter is [column, operator, value], with a list of values for in and not in, or [column, operator] for is null and is not null."
+    },
+    "filter_op": {
+      "type": "string",
+      "enum": [
+        "and",
+        "or"
+      ]
+    },
+    "expressions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 2000
+      }
+    },
+    "aggregates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "array"
+        ],
+        "maxLength": 64,
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "maxLength": 256,
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    "windows": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "column": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "aggregate": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "partition_by": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "maxLength": 256
+            }
+          },
+          "order_by": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "range": {
+            "type": "number"
+          },
+          "cumulative": {
+            "type": "boolean"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "alpha": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "group_by_depth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    }
+  },
+  "name": {
+    "type": "string",
+    "maxLength": 256
+  },
+  "types": {
+    "perspective": {
+      "table": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "schema": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string",
+          "enum": [
+            "integer",
+            "float",
+            "boolean",
+            "date",
+            "datetime",
+            "string"
+          ]
+        }
+      },
+      "index": {
+        "type": [
+          "string",
+          "array"
+        ],
+        "maxLength": 256,
+        "maxItems": 8,
+        "items": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100000000
+      },
+      "tables": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "integer",
+                  "float",
+                  "boolean",
+                  "date",
+                  "datetime",
+                  "string"
+                ]
+              }
+            },
+            "index": {
+              "type": [
+                "string",
+                "array"
+              ],
+              "maxLength": 256,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "maxLength": 256
+              }
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000000
+            }
+          }
+        }
+      },
+      "joins": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "left",
+            "right",
+            "on"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "left": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "right": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "on": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "right_on": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "join_type": {
+              "type": "string",
+              "enum": [
+                "inner",
+                "left",
+                "outer"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "perspective-streaming": {
+      "table": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "schema": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string",
+          "enum": [
+            "integer",
+            "float",
+            "boolean",
+            "date",
+            "datetime",
+            "string"
+          ]
+        }
+      },
+      "index": {
+        "type": [
+          "string",
+          "array"
+        ],
+        "maxLength": 256,
+        "maxItems": 8,
+        "items": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100000000
+      },
+      "tables": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "integer",
+                  "float",
+                  "boolean",
+                  "date",
+                  "datetime",
+                  "string"
+                ]
+              }
+            },
+            "index": {
+              "type": [
+                "string",
+                "array"
+              ],
+              "maxLength": 256,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "maxLength": 256
+              }
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000000
+            }
+          }
+        }
+      },
+      "joins": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "left",
+            "right",
+            "on"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "left": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "right": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "on": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "right_on": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "join_type": {
+              "type": "string",
+              "enum": [
+                "inner",
+                "left",
+                "outer"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "perspective-virtual": {
+      "engine": {
+        "type": "string",
+        "enum": [
+          "duckdb",
+          "clickhouse"
+        ],
+        "description": "The kind of database, which is also the data source that the organization maps to a backend."
+      },
+      "table": {
+        "type": "string",
+        "maxLength": 128,
+        "description": "The table the first panel shows, as the database names it: catalog.table in DuckDB, table or database.table in ClickHouse."
+      },
+      "pageSize": {
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 2000,
+        "description": "The most rows that the server returns for one window of a view. A request for more, such as an export of the whole view, is cut to it."
+      },
+      "features": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The operations that the viewer offers, narrowed from what the database's virtual server supports. A key that is absent keeps the server's own answer, and nothing can be added to it.",
+        "properties": {
+          "group_by": {
+            "type": "boolean"
+          },
+          "split_by": {
+            "type": "boolean"
+          },
+          "sort": {
+            "type": "boolean"
+          },
+          "expressions": {
+            "type": "boolean"
+          },
+          "on_update": {
+            "type": "boolean"
+          },
+          "view_derivations": {
+            "type": "boolean"
+          },
+          "expand_collapse": {
+            "type": "boolean"
+          },
+          "update": {
+            "type": "boolean"
+          },
+          "group_rollup_mode": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "enum": [
+                "rollup",
+                "flat",
+                "total"
+              ]
+            }
+          },
+          "split_rollup_mode": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "enum": [
+                "flat",
+                "rollup"
+              ]
+            }
+          },
+          "filter_ops": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "maxItems": 40,
+              "items": {
+                "type": "string",
+                "maxLength": 32
+              }
+            }
+          },
+          "aggregates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "maxItems": 40,
+              "items": {
+                "type": "string",
+                "maxLength": 32
+              }
+            }
+          },
+          "window_aggregates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "maxItems": 40,
+              "items": {
+                "type": "string",
+                "maxLength": 32
+              }
+            }
+          }
+        }
+      }
+    },
+    "perspective-websocket": {
+      "table": {
+        "type": "string",
+        "maxLength": 128,
+        "description": "The table the first panel shows, as the server hosts it. Empty means the first hosted table."
+      }
+    }
+  },
+  "required": {
+    "perspective-virtual": [
+      "engine",
+      "table"
+    ]
+  },
+  "descriptions": {
+    "table": "The starting view, the table options and the tables of the card.",
+    "streaming": "The starting view, the table options and the tables of the card.",
+    "virtual": "The starting view, the window limit and the operations the viewer offers.",
+    "websocket": "The table the first panel shows and the starting view.",
+    "artifact_view": "The view of the card, with the keys of a widget's definition."
+  }
+}

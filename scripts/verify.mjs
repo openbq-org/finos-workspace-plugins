@@ -94,7 +94,18 @@ if (manifest) {
   if (!manifest.entry?.module?.endsWith(".js")) errors.push("entry.module must be a .js file");
   if (manifest.icon && !manifest.icon.startsWith("assets/")) errors.push("icon must be under assets/");
   const skillFiles = (manifest.contributes?.skills ?? []).map((skill) => skill.file);
-  const unserved = Object.keys(hashes).filter((p) => p !== "plugin.json" && !served.includes(p) && !skillFiles.includes(p) && !p.startsWith("assets/"));
+  for (const path of skillFiles) if (!hashes[path]) errors.push(`${path} is declared but missing`);
+  const backendFiles = Object.keys(hashes).filter((p) => p.startsWith("backend/"));
+  if (manifest.server?.backend && !backendFiles.length) errors.push("server.backend is declared but the package has no backend/");
+  if (!manifest.server?.backend && backendFiles.length) warnings.push("backend/ is packaged but the manifest declares no server.backend");
+  for (const route of manifest.server?.backend?.routes ?? []) {
+    for (const name of Object.keys(route.args ?? {})) {
+      if (!/^[a-z][a-z0-9_]{0,63}$/.test(name)) errors.push(`server.backend route ${route.id}: the argument ${name} is lowercase letters, digits and underscores, and starts with a letter`);
+    }
+  }
+  const unserved = Object.keys(hashes).filter(
+    (p) => p !== "plugin.json" && !served.includes(p) && !skillFiles.includes(p) && !p.startsWith("assets/") && !p.startsWith("backend/"),
+  );
   for (const path of unserved) warnings.push(`${path} is packaged but never served`);
 
   /* Text limits (manifest.ShortText: 1 to 80 characters, manifest.Sentence: at most 300) */

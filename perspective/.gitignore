@@ -1,0 +1,6 @@
+dist/
+node_modules/
+.results/
+.screenshots/
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,102 @@
+name: Perspective
+
+on:
+  push:
+    branches: [main]
+    paths: [perspective/**, scripts/**, .github/workflows/perspective.yml]
+  pull_request:
+    paths: [perspective/**, scripts/**, .github/workflows/perspective.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  perspective:
+    name: Perspective
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: perspective
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.12.1
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - run: npm run verify
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
+  backend:
+    name: Perspective backend
+    runs-on: ubuntu-latest
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server@sha256:32c69c954eaaf66b5a37522f9883b918131f126209caa913af97b81f705d2da9
+        env:
+          CLICKHOUSE_USER: viewer
+          CLICKHOUSE_PASSWORD: throwaway
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+        ports: ["8123:8123"]
+        options: >-
+          --health-cmd "clickhouse-client --user viewer --password throwaway --query 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PERSPECTIVE_TEST_CLICKHOUSE: http://viewer:throwaway@localhost:8123
+    defaults:
+      run:
+        working-directory: perspective/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - run: .venv/bin/python -m pytest -q tests
+
+  example-backend:
+    name: Perspective example data backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: perspective/example-backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - run: .venv/bin/python -m pytest -q tests
+
+  duckdb-server:
+    name: Perspective DuckDB web server
+    runs-on: ubuntu-latest
+    services:
+      s3:
+        image: adobe/s3mock@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
+        ports: ["9090:9090"]
+    env:
+      PERSPECTIVE_TEST_S3: http://localhost:9090
+      PERSPECTIVE_TEST_EXTENSIONS: ${{ github.workspace }}/duckdb-extensions
+    defaults:
+      run:
+        working-directory: perspective/duckdb-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - run: |
+          .venv/bin/python -c "import duckdb, os; duckdb.connect(config={'extension_directory': os.environ['PERSPECTIVE_TEST_EXTENSIONS']}).execute('INSTALL httpfs')"
+      - run: .venv/bin/python -m pytest -q tests
+
+  deploy:
+    name: Perspective deployment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.12.1
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: perspective
+      - run: python3 -m venv .venv && .venv/bin/pip install -q pytest==9.2.0
+        working-directory: perspective/deploy
+      - run: .venv/bin/python -m pytest -q tests
+        working-directory: perspective/deploy

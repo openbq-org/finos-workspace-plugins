@@ -1,0 +1,6 @@
+httpx==0.29.0
+perspective-python==5.10.0
+pyarrow==26.0.1
+duckdb==2.0.1
+starlette==1.10.0
+uvicorn==0.54.0
