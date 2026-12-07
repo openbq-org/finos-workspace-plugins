@@ -1,0 +1,2010 @@
+{
+  "manifestVersion": 1,
+  "id": "perspective",
+  "name": "Perspective",
+  "description": "Perspective widgets: a backend's tables, a live feed or a table that stays on the server, as a pivot grid and 15 chart types with computed columns, window columns, joins and multi-panel layouts.",
+  "publisher": {
+    "name": "dlee-bq"
+  },
+  "icon": "assets/icon.svg",
+  "host": {
+    "api": 1,
+    "afm": "0.11"
+  },
+  "entry": {
+    "module": "entry.js",
+    "styles": [
+      "entry.css"
+    ]
+  },
+  "csp": {
+    "script-src": [
+      "'wasm-unsafe-eval'"
+    ],
+    "connect-src": [
+      "blob:"
+    ],
+    "img-src": [
+      "https://tile.openstreetmap.org",
+      "https://tiles.versatiles.org"
+    ]
+  },
+  "cspNotes": {
+    "script-src": "Compiles Perspective's engine, the package's own assets/perspective-server.wasm and assets/perspective-viewer.wasm.",
+    "connect-src": "The engine and its worker read their binaries from blob: URLs that the frame makes of the package's own assets. No host is reachable.",
+    "img-src": "The Map Scatter, Map Line and Map Density charts draw OpenStreetMap and VersaTiles raster tiles. Remove both hosts to leave the maps without a basemap."
+  },
+  "dataSources": [
+    {
+      "id": "duckdb",
+      "purpose": "A DuckDB that the organization runs behind a web server. The server keeps one DuckDB connection for each session of a card, so the views the card builds live in it, and it answers POST /query and POST /close."
+    },
+    {
+      "id": "clickhouse",
+      "purpose": "A ClickHouse that the organization reaches over its HTTP interface, as a user that may create and drop views in its database. The backend sends SQL as GET and POST requests to the path /."
+    }
+  ],
+  "identity": "pseudonymous",
+  "server": {
+    "backend": {
+      "protocol": 1,
+      "routes": [
+        {
+          "id": "request",
+          "args": {
+            "engine": {
+              "type": "enum",
+              "values": [
+                "duckdb",
+                "clickhouse"
+              ],
+              "required": true
+            },
+            "session": {
+              "type": "string",
+              "maxLength": 64,
+              "required": true
+            },
+            "messages": {
+              "type": "string",
+              "maxLength": 32768,
+              "required": true
+            },
+            "features": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "page_size": {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 2000
+            }
+          },
+          "response": {
+            "maxBytes": 5242880,
+            "timeoutMs": 30000
+          }
+        },
+        {
+          "id": "close",
+          "args": {
+            "engine": {
+              "type": "enum",
+              "values": [
+                "duckdb",
+                "clickhouse"
+              ],
+              "required": true
+            },
+            "session": {
+              "type": "string",
+              "maxLength": 64,
+              "required": true
+            }
+          },
+          "response": {
+            "maxBytes": 1048576,
+            "timeoutMs": 15000
+          }
+        }
+      ]
+    }
+  },
+  "contributes": {
+    "widgets": [
+      {
+        "id": "table",
+        "name": "Perspective",
+        "description": "A backend's tables as an interactive pivot grid and charts.",
+        "category": "Data",
+        "handles": [
+          {
+            "type": "perspective",
+            "response": {
+              "accepts": "json",
+              "description": "Rows as JSON: records, a dict of columns, pandas split, or {rows, schema, index, limit}; or {tables: {name: rows}, joins: [{name, left, right, on, join_type}]}. A date or datetime string is typed from ISO 8601."
+            }
+          }
+        ],
+        "permissions": [
+          "core:data:read",
+          "core:clipboard:write",
+          "core:config:write",
+          "core:copilot:context",
+          "core:dashboard:add-widget",
+          "core:download:save",
+          "core:export:provide",
+          "core:params:write",
+          "core:presets",
+          "core:state:write",
+          "core:ui:button",
+          "core:ui:menu",
+          "core:ui:notify",
+          "core:ui:open-link"
+        ],
+        "model": {
+          "traits": {
+            "data": {
+              "bind": "data",
+              "access": "read"
+            },
+            "definition": {
+              "bind": "definition",
+              "access": "read"
+            },
+            "config": {
+              "bind": "config",
+              "access": "readwrite"
+            },
+            "theme": {
+              "bind": "theme",
+              "access": "read"
+            },
+            "state": {
+              "bind": "state",
+              "access": "readwrite"
+            },
+            "params": {
+              "bind": "params",
+              "access": "readwrite"
+            },
+            "meta": {
+              "bind": "meta",
+              "access": "read"
+            }
+          }
+        },
+        "settings": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "maxLength": 24000,
+                "title": "View",
+                "description": "The view, as text that holds one JSON object. For one panel, the keys of the widget's definition, such as {\"plugin\": \"Y Bar\", \"group_by\": [\"desk\"], \"split_by\": [\"side\"], \"columns\": [\"notional\"]}, or {\"plugin\": \"X/Y Scatter\", \"columns\": {\"X Axis\": \"price\", \"Y Axis\": \"quantity\", \"Tooltip\": [\"symbol\"]}} for a chart with several slots: plugin, columns, group_by, split_by, sort, filter, filter_op, expressions, aggregates, windows, group_rollup_mode, split_rollup_mode, plugin_config, table and title. plugin is one of Datagrid, Summary, X Bar, Y Bar, Y Line, Y Area, Y Scatter, X/Y Scatter, X/Y Line, Density, Treemap, Sunburst, Heatmap, Candlestick, OHLC, Map Scatter, Map Line and Map Density. For several panels, the object that the viewer saves, with panels and layout. The skill perspective gives the columns and options of each chart. A view with any other key is refused and the card keeps the view of its definition. The widget writes it when the user changes the view. Empty means the view of the backend's definition."
+              }
+            }
+          },
+          "defaults": {
+            "view": ""
+          }
+        },
+        "grid": {
+          "w": 24,
+          "h": 14,
+          "minW": 8,
+          "minH": 6
+        },
+        "actions": [
+          {
+            "id": "sidebar",
+            "label": "Settings sidebar",
+            "icon": "sliders",
+            "placement": "navbar"
+          },
+          {
+            "id": "static",
+            "label": "Create static widget",
+            "icon": "assets/static.svg",
+            "placement": "navbar"
+          },
+          {
+            "id": "reset",
+            "label": "Reset view",
+            "icon": "zoom-out",
+            "placement": "menu"
+          },
+          {
+            "id": "copy-csv",
+            "label": "Copy CSV",
+            "icon": "copy",
+            "placement": "menu"
+          },
+          {
+            "id": "copy-view",
+            "label": "Copy view JSON",
+            "icon": "code",
+            "placement": "menu"
+          }
+        ],
+        "artifact": {
+          "description": "An interactive pivot grid and charts over the rows or tables you give it: group, split, sort, filter, computed columns and 15 chart types. The user can add it to a dashboard.",
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "rows": {
+                "type": "array",
+                "maxItems": 5000,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ],
+                    "maxLength": 2000
+                  }
+                },
+                "description": "The rows, as records. A value that is missing is left out of its row."
+              },
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": [
+                    "integer",
+                    "float",
+                    "boolean",
+                    "date",
+                    "datetime",
+                    "string"
+                  ]
+                }
+              },
+              "tables": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "maxItems": 5000,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ],
+                          "maxLength": 2000
+                        }
+                      },
+                      "description": "The rows, as records. A value that is missing is left out of its row."
+                    },
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": [
+                          "integer",
+                          "float",
+                          "boolean",
+                          "date",
+                          "datetime",
+                          "string"
+                        ]
+                      }
+                    },
+                    "index": {
+                      "type": [
+                        "string",
+                        "array"
+                      ],
+                      "maxLength": 256,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 256
+                      }
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000000
+                    }
+                  }
+                }
+              },
+              "joins": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "left",
+                    "right",
+                    "on"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "left": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "right": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "on": {
+                      "type": "string",
+                      "maxLength": 256
+                    },
+                    "right_on": {
+                      "type": "string",
+                      "maxLength": 256
+                    },
+                    "join_type": {
+                      "type": "string",
+                      "enum": [
+                        "inner",
+                        "left",
+                        "outer"
+                      ]
+                    }
+                  }
+                }
+              },
+              "view": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The view of the card, with the keys of a widget's definition.",
+                "properties": {
+                  "plugin": {
+                    "type": "string",
+                    "enum": [
+                      "Datagrid",
+                      "X Bar",
+                      "Y Bar",
+                      "Y Line",
+                      "Y Scatter",
+                      "Y Area",
+                      "X/Y Scatter",
+                      "X/Y Line",
+                      "Density",
+                      "Treemap",
+                      "Sunburst",
+                      "Heatmap",
+                      "Candlestick",
+                      "OHLC",
+                      "Map Scatter",
+                      "Map Line",
+                      "Map Density",
+                      "Summary"
+                    ],
+                    "description": "The visualization, by the name the viewer shows. Each plugin takes its own columns, rollup modes and plugin_config, which the options below describe."
+                  },
+                  "columns": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/columns"
+                      },
+                      {
+                        "$ref": "#/$defs/slots_x_axis_y_axis_color_size_label_tooltip"
+                      },
+                      {
+                        "$ref": "#/$defs/slots_x_axis_y_axis_tooltip"
+                      },
+                      {
+                        "$ref": "#/$defs/slots_x_axis_y_axis_color_tooltip"
+                      },
+                      {
+                        "$ref": "#/$defs/slots_size_color_tooltip"
+                      },
+                      {
+                        "$ref": "#/$defs/slots_open_close_high_low_tooltip"
+                      },
+                      {
+                        "$ref": "#/$defs/slots_longitude_latitude_color_size_label_tooltip"
+                      },
+                      {
+                        "$ref": "#/$defs/slots_longitude_latitude_tooltip"
+                      },
+                      {
+                        "$ref": "#/$defs/slots_longitude_latitude_color_tooltip"
+                      }
+                    ],
+                    "description": "The columns: a list for the grid, Summary and a chart with one slot. For a chart with several slots, an object by slot name, where the last slot takes a list of columns, every other slot takes one column, and a slot that is left out stays empty."
+                  },
+                  "group_by": {
+                    "$ref": "#/$defs/names"
+                  },
+                  "split_by": {
+                    "$ref": "#/$defs/names"
+                  },
+                  "group_rollup_mode": {
+                    "type": "string",
+                    "enum": [
+                      "rollup",
+                      "flat",
+                      "total"
+                    ]
+                  },
+                  "split_rollup_mode": {
+                    "type": "string",
+                    "enum": [
+                      "flat",
+                      "rollup"
+                    ]
+                  },
+                  "title": {
+                    "$ref": "#/$defs/title"
+                  },
+                  "theme": {
+                    "$ref": "#/$defs/theme"
+                  },
+                  "settings": {
+                    "$ref": "#/$defs/settings"
+                  },
+                  "sort": {
+                    "$ref": "#/$defs/sort"
+                  },
+                  "filter": {
+                    "$ref": "#/$defs/filter"
+                  },
+                  "filter_op": {
+                    "$ref": "#/$defs/filter_op"
+                  },
+                  "expressions": {
+                    "$ref": "#/$defs/expressions"
+                  },
+                  "aggregates": {
+                    "$ref": "#/$defs/aggregates"
+                  },
+                  "windows": {
+                    "$ref": "#/$defs/windows"
+                  },
+                  "group_by_depth": {
+                    "$ref": "#/$defs/group_by_depth"
+                  },
+                  "table": {
+                    "$ref": "#/$defs/type_table"
+                  }
+                },
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "Datagrid",
+                    "description": "Datagrid: columns Columns.",
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "Datagrid"
+                        ]
+                      },
+                      "columns": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "rollup",
+                          "flat",
+                          "total"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat",
+                          "rollup"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "X Bar, Y Bar, Y Line, Y Scatter, Y Area, Heatmap",
+                    "description": "X Bar: columns X Axis; group_by is the Y Axis; split_by is the Series. Y Bar: columns Y Axis; group_by is the X Axis; split_by is the Series. Y Line: columns Y Axis; group_by is the X Axis; split_by is the Series. Y Scatter: columns Y Axis; group_by is the X Axis; split_by is the Series. Y Area: columns Y Axis; group_by is the X Axis; split_by is the Series. Heatmap: columns Color; group_by is the X Axis; split_by is the Y Axis. At least 1 column.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "X Bar",
+                          "Y Bar",
+                          "Y Line",
+                          "Y Scatter",
+                          "Y Area",
+                          "Heatmap"
+                        ]
+                      },
+                      "columns": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "X/Y Scatter",
+                    "description": "X/Y Scatter: no roles. At least 2 columns.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "X/Y Scatter"
+                        ]
+                      },
+                      "columns": {
+                        "$ref": "#/$defs/slots_x_axis_y_axis_color_size_label_tooltip"
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "X/Y Line",
+                    "description": "X/Y Line: no roles. At least 2 columns.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "X/Y Line"
+                        ]
+                      },
+                      "columns": {
+                        "$ref": "#/$defs/slots_x_axis_y_axis_tooltip"
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "Density",
+                    "description": "Density: no roles. At least 2 columns.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "Density"
+                        ]
+                      },
+                      "columns": {
+                        "$ref": "#/$defs/slots_x_axis_y_axis_color_tooltip"
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "Treemap, Sunburst",
+                    "description": "Treemap: group_by is the Hierarchy; split_by is the Facets. Sunburst: group_by is the Hierarchy; split_by is the Facets. At least 1 column.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "Treemap",
+                          "Sunburst"
+                        ]
+                      },
+                      "columns": {
+                        "$ref": "#/$defs/slots_size_color_tooltip"
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "Candlestick, OHLC",
+                    "description": "Candlestick: group_by is the X Axis; split_by is the Series. OHLC: group_by is the X Axis; split_by is the Series. At least 1 column.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "Candlestick",
+                          "OHLC"
+                        ]
+                      },
+                      "columns": {
+                        "$ref": "#/$defs/slots_open_close_high_low_tooltip"
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "Map Scatter",
+                    "description": "Map Scatter: no roles. At least 2 columns.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "Map Scatter"
+                        ]
+                      },
+                      "columns": {
+                        "$ref": "#/$defs/slots_longitude_latitude_color_size_label_tooltip"
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "Map Line",
+                    "description": "Map Line: no roles. At least 2 columns.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "Map Line"
+                        ]
+                      },
+                      "columns": {
+                        "$ref": "#/$defs/slots_longitude_latitude_tooltip"
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "Map Density",
+                    "description": "Map Density: no roles. At least 2 columns.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "Map Density"
+                        ]
+                      },
+                      "columns": {
+                        "$ref": "#/$defs/slots_longitude_latitude_color_tooltip"
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "Summary",
+                    "description": "Summary: columns Columns.",
+                    "required": [
+                      "plugin"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "enum": [
+                          "Summary"
+                        ]
+                      },
+                      "columns": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "group_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "split_by": {
+                        "$ref": "#/$defs/names"
+                      },
+                      "group_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "total"
+                        ]
+                      },
+                      "split_rollup_mode": {
+                        "type": "string",
+                        "enum": [
+                          "flat",
+                          "rollup"
+                        ]
+                      },
+                      "title": {
+                        "$ref": "#/$defs/title"
+                      },
+                      "theme": {
+                        "$ref": "#/$defs/theme"
+                      },
+                      "settings": {
+                        "$ref": "#/$defs/settings"
+                      },
+                      "sort": {
+                        "$ref": "#/$defs/sort"
+                      },
+                      "filter": {
+                        "$ref": "#/$defs/filter"
+                      },
+                      "filter_op": {
+                        "$ref": "#/$defs/filter_op"
+                      },
+                      "expressions": {
+                        "$ref": "#/$defs/expressions"
+                      },
+                      "aggregates": {
+                        "$ref": "#/$defs/aggregates"
+                      },
+                      "windows": {
+                        "$ref": "#/$defs/windows"
+                      },
+                      "group_by_depth": {
+                        "$ref": "#/$defs/group_by_depth"
+                      },
+                      "table": {
+                        "$ref": "#/$defs/type_table"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "$defs": {
+              "aggregates": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "array"
+                  ],
+                  "maxLength": 64,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": [
+                      "string",
+                      "array"
+                    ],
+                    "maxLength": 256,
+                    "maxItems": 8,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 256
+                    }
+                  }
+                }
+              },
+              "column": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "columns": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              },
+              "expressions": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              },
+              "filter": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "array"
+                    ],
+                    "maxLength": 400,
+                    "maxItems": 100,
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ],
+                      "maxLength": 400
+                    }
+                  },
+                  "minItems": 2
+                },
+                "description": "Each filter is [column, operator, value], with a list of values for in and not in, or [column, operator] for is null and is not null."
+              },
+              "filter_op": {
+                "type": "string",
+                "enum": [
+                  "and",
+                  "or"
+                ]
+              },
+              "group_by_depth": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "names": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "description": "Names of columns."
+              },
+              "settings": {
+                "type": "boolean",
+                "description": "Open the settings sidebar."
+              },
+              "slots_longitude_latitude_color_size_label_tooltip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "Longitude",
+                  "Latitude"
+                ],
+                "properties": {
+                  "Longitude": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Latitude": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Color": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Size": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Label": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Tooltip": {
+                    "$ref": "#/$defs/columns"
+                  }
+                }
+              },
+              "slots_longitude_latitude_color_tooltip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "Longitude",
+                  "Latitude"
+                ],
+                "properties": {
+                  "Longitude": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Latitude": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Color": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Tooltip": {
+                    "$ref": "#/$defs/columns"
+                  }
+                }
+              },
+              "slots_longitude_latitude_tooltip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "Longitude",
+                  "Latitude"
+                ],
+                "properties": {
+                  "Longitude": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Latitude": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Tooltip": {
+                    "$ref": "#/$defs/columns"
+                  }
+                }
+              },
+              "slots_open_close_high_low_tooltip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "Open"
+                ],
+                "properties": {
+                  "Open": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Close": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "High": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Low": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Tooltip": {
+                    "$ref": "#/$defs/columns"
+                  }
+                }
+              },
+              "slots_size_color_tooltip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "Size"
+                ],
+                "properties": {
+                  "Size": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Color": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Tooltip": {
+                    "$ref": "#/$defs/columns"
+                  }
+                }
+              },
+              "slots_x_axis_y_axis_color_size_label_tooltip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "X Axis",
+                  "Y Axis"
+                ],
+                "properties": {
+                  "X Axis": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Y Axis": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Color": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Size": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Label": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Tooltip": {
+                    "$ref": "#/$defs/columns"
+                  }
+                }
+              },
+              "slots_x_axis_y_axis_color_tooltip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "X Axis",
+                  "Y Axis"
+                ],
+                "properties": {
+                  "X Axis": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Y Axis": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Color": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Tooltip": {
+                    "$ref": "#/$defs/columns"
+                  }
+                }
+              },
+              "slots_x_axis_y_axis_tooltip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "X Axis",
+                  "Y Axis"
+                ],
+                "properties": {
+                  "X Axis": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Y Axis": {
+                    "$ref": "#/$defs/column"
+                  },
+                  "Tooltip": {
+                    "$ref": "#/$defs/columns"
+                  }
+                }
+              },
+              "sort": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "array",
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                }
+              },
+              "theme": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "type_table": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The table the view shows."
+              },
+              "windows": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "column": {
+                      "type": "string",
+                      "maxLength": 256
+                    },
+                    "aggregate": {
+                      "type": "string",
+                      "maxLength": 32
+                    },
+                    "partition_by": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 256
+                      }
+                    },
+                    "order_by": {
+                      "type": "array",
+                      "maxItems": 2,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    },
+                    "rows": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000
+                    },
+                    "range": {
+                      "type": "number"
+                    },
+                    "cumulative": {
+                      "type": "boolean"
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000
+                    },
+                    "alpha": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "streaming",
+        "name": "Perspective streaming",
+        "description": "A live feed as a pivot grid and charts: snapshots, upserts and removals by key.",
+        "category": "Data",
+        "handles": [
+          {
+            "type": "perspective-streaming",
+            "response": {
+              "accepts": "json",
+              "description": "The first rows, as for perspective. data.streamEndpoint is a WebSocket of JSON messages {op: snapshot|upsert, table, rows} and {op: remove, table, ids}; table is optional."
+            }
+          }
+        ],
+        "permissions": [
+          "core:data:read",
+          "core:clipboard:write",
+          "core:config:write",
+          "core:copilot:context",
+          "core:dashboard:add-widget",
+          "core:data:stream",
+          "core:download:save",
+          "core:export:provide",
+          "core:params:write",
+          "core:presets",
+          "core:state:write",
+          "core:ui:button",
+          "core:ui:menu",
+          "core:ui:notify",
+          "core:ui:open-link"
+        ],
+        "model": {
+          "traits": {
+            "data": {
+              "bind": "data",
+              "access": "read"
+            },
+            "definition": {
+              "bind": "definition",
+              "access": "read"
+            },
+            "config": {
+              "bind": "config",
+              "access": "readwrite"
+            },
+            "theme": {
+              "bind": "theme",
+              "access": "read"
+            },
+            "state": {
+              "bind": "state",
+              "access": "readwrite"
+            },
+            "params": {
+              "bind": "params",
+              "access": "readwrite"
+            },
+            "meta": {
+              "bind": "meta",
+              "access": "read"
+            }
+          }
+        },
+        "settings": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "maxLength": 24000,
+                "title": "View",
+                "description": "The view, as text that holds one JSON object. For one panel, the keys of the widget's definition, such as {\"plugin\": \"Y Bar\", \"group_by\": [\"desk\"], \"split_by\": [\"side\"], \"columns\": [\"notional\"]}, or {\"plugin\": \"X/Y Scatter\", \"columns\": {\"X Axis\": \"price\", \"Y Axis\": \"quantity\", \"Tooltip\": [\"symbol\"]}} for a chart with several slots: plugin, columns, group_by, split_by, sort, filter, filter_op, expressions, aggregates, windows, group_rollup_mode, split_rollup_mode, plugin_config, table and title. plugin is one of Datagrid, Summary, X Bar, Y Bar, Y Line, Y Area, Y Scatter, X/Y Scatter, X/Y Line, Density, Treemap, Sunburst, Heatmap, Candlestick, OHLC, Map Scatter, Map Line and Map Density. For several panels, the object that the viewer saves, with panels and layout. The skill perspective gives the columns and options of each chart. A view with any other key is refused and the card keeps the view of its definition. The widget writes it when the user changes the view. Empty means the view of the backend's definition."
+              }
+            }
+          },
+          "defaults": {
+            "view": ""
+          }
+        },
+        "grid": {
+          "w": 24,
+          "h": 14,
+          "minW": 8,
+          "minH": 6
+        },
+        "actions": [
+          {
+            "id": "sidebar",
+            "label": "Settings sidebar",
+            "icon": "sliders",
+            "placement": "navbar"
+          },
+          {
+            "id": "static",
+            "label": "Create static widget",
+            "icon": "assets/static.svg",
+            "placement": "navbar"
+          },
+          {
+            "id": "reset",
+            "label": "Reset view",
+            "icon": "zoom-out",
+            "placement": "menu"
+          },
+          {
+            "id": "copy-csv",
+            "label": "Copy CSV",
+            "icon": "copy",
+            "placement": "menu"
+          },
+          {
+            "id": "copy-view",
+            "label": "Copy view JSON",
+            "icon": "code",
+            "placement": "menu"
+          }
+        ]
+      },
+      {
+        "id": "virtual",
+        "name": "Perspective server",
+        "description": "A table that stays in a DuckDB or a ClickHouse, pivoted and charted from the visible window by Perspective's own virtual server.",
+        "category": "Data",
+        "handles": [
+          {
+            "type": "perspective-virtual",
+            "response": {
+              "accepts": "json",
+              "description": "Nothing the widget reads in its view, where the tables come from the plugin's backend, which reads the organization's data source. A widget that sets raw answers raw=true with rows, as a JSON list, which the agent reads and the card shows when the user switches to its rows."
+            }
+          }
+        ],
+        "permissions": [
+          "core:backend:call",
+          "core:data:read",
+          "core:clipboard:write",
+          "core:config:write",
+          "core:copilot:context",
+          "core:download:save",
+          "core:export:provide",
+          "core:params:write",
+          "core:presets",
+          "core:state:write",
+          "core:ui:button",
+          "core:ui:menu",
+          "core:ui:notify",
+          "core:ui:open-link"
+        ],
+        "model": {
+          "traits": {
+            "data": {
+              "bind": "data",
+              "access": "read"
+            },
+            "definition": {
+              "bind": "definition",
+              "access": "read"
+            },
+            "config": {
+              "bind": "config",
+              "access": "readwrite"
+            },
+            "theme": {
+              "bind": "theme",
+              "access": "read"
+            },
+            "state": {
+              "bind": "state",
+              "access": "readwrite"
+            },
+            "params": {
+              "bind": "params",
+              "access": "readwrite"
+            },
+            "meta": {
+              "bind": "meta",
+              "access": "read"
+            }
+          }
+        },
+        "settings": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "maxLength": 24000,
+                "title": "View",
+                "description": "The view, as text that holds one JSON object. For one panel, the keys of the widget's definition, such as {\"plugin\": \"Y Bar\", \"group_by\": [\"desk\"], \"split_by\": [\"side\"], \"columns\": [\"notional\"]}, or {\"plugin\": \"X/Y Scatter\", \"columns\": {\"X Axis\": \"price\", \"Y Axis\": \"quantity\", \"Tooltip\": [\"symbol\"]}} for a chart with several slots: plugin, columns, group_by, split_by, sort, filter, filter_op, expressions, aggregates, windows, group_rollup_mode, split_rollup_mode, plugin_config, table and title. plugin is one of Datagrid, Summary, X Bar, Y Bar, Y Line, Y Area, Y Scatter, X/Y Scatter, X/Y Line, Density, Treemap, Sunburst, Heatmap, Candlestick, OHLC, Map Scatter, Map Line and Map Density. For several panels, the object that the viewer saves, with panels and layout. The skill perspective gives the columns and options of each chart. A view with any other key is refused and the card keeps the view of its definition. The widget writes it when the user changes the view. Empty means the view of the backend's definition."
+              }
+            }
+          },
+          "defaults": {
+            "view": ""
+          }
+        },
+        "grid": {
+          "w": 24,
+          "h": 14,
+          "minW": 8,
+          "minH": 6
+        },
+        "actions": [
+          {
+            "id": "sidebar",
+            "label": "Settings sidebar",
+            "icon": "sliders",
+            "placement": "navbar"
+          },
+          {
+            "id": "reset",
+            "label": "Reset view",
+            "icon": "zoom-out",
+            "placement": "menu"
+          },
+          {
+            "id": "copy-csv",
+            "label": "Copy CSV",
+            "icon": "copy",
+            "placement": "menu"
+          },
+          {
+            "id": "copy-view",
+            "label": "Copy view JSON",
+            "icon": "code",
+            "placement": "menu"
+          }
+        ],
+        "server": {
+          "routes": [
+            "request",
+            "close"
+          ]
+        }
+      },
+      {
+        "id": "websocket",
+        "name": "Perspective server (WebSocket)",
+        "description": "The tables of a Perspective server, which the organization runs and which Perspective's own client reaches over a WebSocket, pivoted and charted by the server.",
+        "category": "Data",
+        "handles": [
+          {
+            "type": "perspective-websocket",
+            "response": {
+              "accepts": "json",
+              "description": "{ \"url\": \"wss://...\" }: the address of the Perspective server, with the token that the server issued for the user in it, if the server asks for one. The answer is read for each user, and the widget opens the socket from the frame."
+            }
+          }
+        ],
+        "permissions": [
+          "core:data:read",
+          "core:clipboard:write",
+          "core:config:write",
+          "core:copilot:context",
+          "core:download:save",
+          "core:export:provide",
+          "core:params:write",
+          "core:presets",
+          "core:state:write",
+          "core:ui:button",
+          "core:ui:menu",
+          "core:ui:notify",
+          "core:ui:open-link"
+        ],
+        "model": {
+          "traits": {
+            "data": {
+              "bind": "data",
+              "access": "read"
+            },
+            "definition": {
+              "bind": "definition",
+              "access": "read"
+            },
+            "config": {
+              "bind": "config",
+              "access": "readwrite"
+            },
+            "theme": {
+              "bind": "theme",
+              "access": "read"
+            },
+            "state": {
+              "bind": "state",
+              "access": "readwrite"
+            },
+            "params": {
+              "bind": "params",
+              "access": "readwrite"
+            },
+            "meta": {
+              "bind": "meta",
+              "access": "read"
+            }
+          }
+        },
+        "settings": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "maxLength": 24000,
+                "title": "View",
+                "description": "The view, as text that holds one JSON object. For one panel, the keys of the widget's definition, such as {\"plugin\": \"Y Bar\", \"group_by\": [\"desk\"], \"split_by\": [\"side\"], \"columns\": [\"notional\"]}, or {\"plugin\": \"X/Y Scatter\", \"columns\": {\"X Axis\": \"price\", \"Y Axis\": \"quantity\", \"Tooltip\": [\"symbol\"]}} for a chart with several slots: plugin, columns, group_by, split_by, sort, filter, filter_op, expressions, aggregates, windows, group_rollup_mode, split_rollup_mode, plugin_config, table and title. plugin is one of Datagrid, Summary, X Bar, Y Bar, Y Line, Y Area, Y Scatter, X/Y Scatter, X/Y Line, Density, Treemap, Sunburst, Heatmap, Candlestick, OHLC, Map Scatter, Map Line and Map Density. For several panels, the object that the viewer saves, with panels and layout. The skill perspective gives the columns and options of each chart. A view with any other key is refused and the card keeps the view of its definition. The widget writes it when the user changes the view. Empty means the view of the backend's definition."
+              }
+            }
+          },
+          "defaults": {
+            "view": ""
+          }
+        },
+        "grid": {
+          "w": 24,
+          "h": 14,
+          "minW": 8,
+          "minH": 6
+        },
+        "actions": [
+          {
+            "id": "sidebar",
+            "label": "Settings sidebar",
+            "icon": "sliders",
+            "placement": "navbar"
+          },
+          {
+            "id": "reset",
+            "label": "Reset view",
+            "icon": "zoom-out",
+            "placement": "menu"
+          },
+          {
+            "id": "copy-csv",
+            "label": "Copy CSV",
+            "icon": "copy",
+            "placement": "menu"
+          },
+          {
+            "id": "copy-view",
+            "label": "Copy view JSON",
+            "icon": "code",
+            "placement": "menu"
+          }
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "slug": "perspective",
+        "description": "Load it before you show rows with the Perspective component or read or write the view (ui_args.config.view) of a Perspective widget: the view keys, which chart fits the question, the columns and options each chart takes, the data shapes, and the limits.",
+        "file": "skills/perspective.md"
+      }
+    ]
+  }
+}

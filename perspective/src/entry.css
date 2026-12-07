@@ -1,0 +1,65 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+#root {
+  position: relative;
+}
+
+.psp-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.psp-status {
+  flex: none;
+  padding: 2px 8px;
+  font: 11px system-ui, sans-serif;
+  color: CanvasText;
+  opacity: 0.7;
+}
+
+.psp-status:empty,
+.psp-status[hidden] {
+  display: none;
+}
+
+.psp-status[data-live="true"] {
+  opacity: 0.9;
+}
+
+.psp-host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.psp-host perspective-viewer {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.psp-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  font: 12px system-ui, sans-serif;
+  color: CanvasText;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.psp-message[hidden] {
+  display: none;
+}

@@ -1,0 +1,5 @@
+duckdb==2.0.1
+perspective-python==5.10.0
+starlette==1.10.0
+uvicorn==0.54.0
+websockets==17.4
