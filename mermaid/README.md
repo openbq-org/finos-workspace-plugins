@@ -18,7 +18,7 @@ The widget's endpoint returns the diagram as a JSON string, or as an object with
 ```
 
 A code fence around the text (```` ```mermaid ````) is taken off. A backend declares the widget with
-its type and endpoint, and there is nothing else to configure:
+its type and endpoint:
 
 ```json
 {
@@ -29,6 +29,59 @@ its type and endpoint, and there is nothing else to configure:
   }
 }
 ```
+
+### Options for each diagram type
+
+A widget can also set Mermaid's options for each diagram type in `data.mermaid`. The manifest
+declares them as the handle's `definition`, so they are part of the organization's `widgets.json`
+schema, and Workspace refuses a widget whose `data.mermaid` does not follow it:
+
+```json
+{
+  "release-plan": {
+    "name": "Release plan",
+    "type": "mermaid",
+    "endpoint": "/release-plan",
+    "data": { "mermaid": { "gantt": { "axisFormat": "%b %d", "tickInterval": "1week", "weekday": "monday" } } }
+  }
+}
+```
+
+| Section | Options |
+|---|---|
+| `flowchart` | `wrappingWidth` (50 to 1000), `diagramPadding` (0 to 200) |
+| `sequence` | `showSequenceNumbers`, `mirrorActors`, `hideUnusedParticipants`, `rightAngles`, `messageAlign` (`left`, `center`, `right`) |
+| `gantt` | `axisFormat` (d3-time-format, such as `%b %d`), `tickInterval` (such as `1week`), `topAxis`, `displayMode` (`""`, `compact`), `weekday` |
+| `gitGraph` | `showBranches`, `showCommitLabel`, `rotateCommitLabel`, `parallelCommits`, `mainBranchName` |
+| `class` | `hideEmptyMembersBox` |
+| `mindmap` | `colorBy` (`branch`, `depth`), `maxNodeWidth` (50 to 1000) |
+| `timeline` | `disableMulticolor` |
+| `xyChart` | `chartOrientation` (`vertical`, `horizontal`), `showDataLabel`, `showLegend` |
+
+The endpoint's answer can carry the same sections next to `diagram`, for that answer only, and they
+win over `data.mermaid` option by option. The AI agent puts them in the data of a diagram it shows in
+the chat. The pie, which the plugin draws itself, takes none of them.
+
+### Settings
+
+Each card also has settings, which the user edits in the card's settings form and the AI agent
+reads and sets with `update_widget`'s `ui_args.config`. They are the organization's
+`PluginConfig_mermaid` in the `widgets.json` schema, so an `apps.json` template can set them too.
+
+| Setting | Values | What it does |
+|---|---|---|
+| `diagram` | Mermaid text, at most 20,000 characters | Drawn instead of the endpoint's or the card's diagram. Empty draws the data again. |
+| `look` | `classic`, `handDrawn`, `neo` | How shapes and lines are drawn. Unset is `classic`. |
+| `curve` | `basis`, `bumpX`, `bumpY`, `cardinal`, `catmullRom`, `linear`, `monotoneX`, `monotoneY`, `natural`, `step`, `stepAfter`, `stepBefore`, `rounded` | The lines between a flowchart's nodes. Unset is `basis`. |
+| `fontSize` | 8 to 32 | The size of the text, in pixels. Unset is 14. |
+| `wrap` | `true`, `false` | Wraps long messages, notes and names in a sequence diagram. |
+| `nodeSpacing` | 10 to 300 | The space between nodes side by side, in flowchart, class, state and entity-relationship diagrams. |
+| `rankSpacing` | 10 to 300 | The space between one level of nodes and the next, in the same diagrams. |
+
+A setting is applied on top of the options. A diagram's own front matter (`config:`) or directive
+still wins for any option that is not in Mermaid's `secure` list (see [Security](#security)), as it
+does in Mermaid. Workspace's settings form edits a text setting in a one-line field, which drops
+the line breaks most diagrams need, so change `diagram` through the agent rather than by hand.
 
 Workspace adds `theme=dark` or `theme=light` to the endpoint's query, the site's mode, and asks
 again when the user switches it. The plugin draws the diagram in that mode's colours, and draws it
@@ -107,11 +160,14 @@ To change how diagrams look, edit `entry.css` and nothing else. No colour is wri
   and the PNG are drawn on the stylesheet's `--mm-background`, in the mode that is showing. The source is
   offered even when the diagram could not be drawn.
 - **Copilot context.** The AI agent reads the diagram's type, as Mermaid names it (`flowchart-v2`,
-  `pie`), and its text, and the error when the diagram could not be drawn.
+  `pie`), its text, the settings and options in force, `sourceFrom: "setting"` when the text is the
+  `diagram` setting's, and the error when the diagram could not be drawn.
 - **The diagram in the chat.** The widget is also an agent component. The AI agent shows a diagram
-  under its answer from the text it writes (`diagram`, at most 20,000 characters), and the user can
-  add the card to a dashboard. The plugin's skill, `skills/mermaid.md`, tells the agent which diagram
-  type fits a question and the syntax that draws reliably.
+  under its answer from the text it writes (`diagram`, at most 20,000 characters) and any options
+  for its type, with settings in the artifact's `config`, and the user can add the card to a
+  dashboard. There the card keeps that data, and the agent changes the diagram through the
+  `diagram` setting. The plugin's skill, `skills/mermaid.md`, tells the agent which diagram type
+  fits a question, the syntax that draws reliably, and how to change a card.
 
 ## Security
 
@@ -123,6 +179,11 @@ steps stand between the text and the card inside that frame.
   names the options a diagram's own directive or front matter may not change: `securityLevel`,
   `secure`, `startOnLoad`, `maxTextSize`, `maxEdges`, `suppressErrorRendering`, `htmlLabels`,
   `themeCSS`, `themeVariables`, `fontFamily`, `fontSize` and `layout`.
+- **Options and settings are checked in the frame as well.** An endpoint's answer reaches the
+  module unchecked, and Workspace checks settings for type and enum but not for range. So
+  `src/diagram.js` keeps only the options and settings its own schema names, each of the right type,
+  within its range and length, and matching its pattern, and drops every other key. No option or
+  setting is one of the `secure` keys, except `fontSize`, which only the `fontSize` setting sets.
 - **The text is bounded.** A diagram of more than 50,000 characters or 300 edges is refused with a
   message, a drawing that takes more than 12 seconds is abandoned, and the message on the card is
   cut at 2,000 characters. A pie has at most 200 slices, labels of at most 80 characters, and a
@@ -158,12 +219,18 @@ steps stand between the text and the card inside that frame.
 
 ## Model traits
 
-The manifest declares no `model`, so the widget has the host's default traits. The module reads two:
+The manifest declares no `model`, so the widget has the host's default traits. The module reads four,
+and draws the diagram again when any of them changes:
 
 | Trait | Purpose |
 |---|---|
-| `data` | The endpoint's answer: the diagram's text, or an object with `diagram`. |
+| `data` | The endpoint's answer, or the card's data: the diagram's text, or an object with `diagram` and options. |
+| `definition` | The widget's `data.mermaid` from `widgets.json`: the options for each diagram type. |
+| `config` | The card's settings, over the manifest's defaults. |
 | `theme` | The site's mode, its colour tokens and its `font-family`. |
+
+The module only reads the settings. The agent and the settings form write them through Workspace, so
+the widget needs no `core:config:write`.
 
 ## Permissions
 
@@ -197,7 +264,7 @@ DOMPurify's `MPL-2.0 OR Apache-2.0`), or no licence file.
 The package Workspace consumes is the folder `dist/mermaid/<version>/`:
 
 ```
-dist/mermaid/0.1.0/
+dist/mermaid/0.2.0/
   plugin.json                      manifest; version and checksum written by the build
   entry.js                         the AFM module (entry.module)
   entry.css                        the styles (entry.styles)
@@ -223,11 +290,13 @@ version whose files change after it was discovered, and keeps it blocked.
 npm test
 ```
 
-The tests run in Node. `diagram.test.mjs` covers reading the diagram from an answer, the Mermaid
-configuration, fitting, zooming and the export size. `pie.test.mjs` covers the pie's parser,
-its limits and its SVG, and `sanitize.test.mjs` the sanitizing of hostile markup, styles and
-links. `widget.test.mjs` covers the exports and the agent's context, and `manifest.test.mjs` the
-manifest. Drawing needs a browser, so the next section tests it on a real Workspace.
+The tests run in Node. `diagram.test.mjs` covers reading the diagram from an answer or the
+`diagram` setting, checking and merging the options and settings, the Mermaid configuration,
+fitting, zooming and the export size. `pie.test.mjs` covers the pie's parser, its limits and its
+SVG, and `sanitize.test.mjs` the sanitizing of hostile markup, styles and links. `widget.test.mjs`
+covers the exports and the agent's context, and `manifest.test.mjs` the manifest: that its
+`definition`, artifact data and settings are the schemas `src/diagram.js` reads, closed and bounded
+as Workspace requires. Drawing needs a browser, so the next section tests it on a real Workspace.
 
 ### End-to-end test on a real Workspace
 

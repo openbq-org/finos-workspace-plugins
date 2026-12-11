@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { DIAGRAM_OPTIONS, MAX_DIAGRAM_SETTING, MAX_SOURCE, SECURE_KEYS, SETTINGS } from "../src/diagram.js";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(join(root, "src/plugin.json"), "utf8"));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -29,6 +31,57 @@ test("the artifact takes the diagram text in a closed, bounded schema", () => {
   assert.deepEqual(data.required, ["diagram"]);
   assert.equal(data.properties.diagram.type, "string");
   assert.ok(data.properties.diagram.maxLength <= 50_000);
+});
+
+test("the definition, the artifact's options and the settings are the ones the module reads", () => {
+  const [handle] = widget.handles;
+  assert.deepEqual(handle.definition, { type: "object", additionalProperties: false, properties: DIAGRAM_OPTIONS });
+  const { diagram, ...options } = widget.artifact.data.properties;
+  assert.deepEqual(options, DIAGRAM_OPTIONS);
+  assert.deepEqual(diagram, { type: "string", maxLength: MAX_DIAGRAM_SETTING });
+  assert.deepEqual(widget.settings, { schema: { type: "object", properties: SETTINGS }, defaults: {} });
+  assert.equal(widget.model, undefined);
+});
+
+const FRAGMENT_KEYWORDS = new Set([
+  "title", "description", "default", "examples", "type", "properties", "required", "additionalProperties", "items", "enum",
+  "const", "minimum", "maximum", "minLength", "maxLength", "pattern", "minItems", "maxItems",
+]);
+
+function closedAndBounded(node, where = "") {
+  const problems = Object.keys(node).filter((key) => !FRAGMENT_KEYWORDS.has(key)).map((key) => `${where}: ${key} is not allowed`);
+  if (node.enum) return node.enum.length ? problems : [...problems, `${where}: empty enum`];
+  if (node.type === "object") {
+    if (node.additionalProperties !== false) problems.push(`${where}: open object`);
+    for (const [key, child] of Object.entries(node.properties ?? {})) problems.push(...closedAndBounded(child, `${where}/${key}`));
+  } else if (node.type === "string") {
+    if (!Number.isInteger(node.maxLength) && node.pattern === undefined) problems.push(`${where}: unbounded string`);
+  } else if (!["boolean", "number", "integer"].includes(node.type)) problems.push(`${where}: no type`);
+  return problems;
+}
+
+test("the definition and the artifact data are closed and bounded, as the host requires", () => {
+  assert.deepEqual(closedAndBounded(widget.handles[0].definition), []);
+  assert.deepEqual(closedAndBounded(widget.artifact.data), []);
+  assert.ok(JSON.stringify(widget.handles[0].definition).length < 64 * 1024);
+});
+
+test("the settings are a flat form of simple, bounded properties", () => {
+  const allowed = new Set(["title", "description", "default", "examples", "type", "enum", "minimum", "maximum", "maxLength"]);
+  for (const [name, prop] of Object.entries(widget.settings.schema.properties)) {
+    assert.match(name, /^[A-Za-z][A-Za-z0-9_]{0,63}$/);
+    assert.deepEqual(Object.keys(prop).filter((key) => !allowed.has(key)), [], name);
+    if (prop.enum) assert.ok(prop.enum.length > 0 && prop.enum.length <= 100, name);
+    else assert.ok(["string", "number", "integer", "boolean"].includes(prop.type), name);
+    if (prop.type === "string" && !prop.enum) assert.ok(Number.isInteger(prop.maxLength), name);
+  }
+  assert.ok(widget.settings.schema.properties.diagram.maxLength <= MAX_SOURCE);
+});
+
+test("no option or setting is one of the keys that decide what a diagram may do", () => {
+  const names = [...Object.keys(widget.settings.schema.properties), ...Object.keys(DIAGRAM_OPTIONS)];
+  const locked = SECURE_KEYS.filter((key) => key !== "fontSize");
+  for (const key of [...locked, "theme", "dompurifyConfig", "elk"]) assert.ok(!names.includes(key), key);
 });
 
 test("every skill the manifest lists is a markdown file under src/skills, with a slug and a description", () => {
