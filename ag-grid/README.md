@@ -562,7 +562,7 @@ texts from `third-party/`, computes the checksum, and writes `plugin.json` with 
 The package Workspace consumes is the folder `dist/ag-grid/<version>/`:
 
 ```
-dist/ag-grid/0.1.0/
+dist/ag-grid/0.1.1/
   plugin.json                                manifest; version and checksum written by the build
   entry.js                                   the AFM module (entry.module)
   entry.css                                  the styles (entry.styles)
