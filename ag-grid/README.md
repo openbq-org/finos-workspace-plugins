@@ -61,7 +61,7 @@ package serves FINOS Workspace and BQ Workspace.
   it. **Copy all rows** copies the rows the user sees, with their headers, as tab-separated text;
   on the server-side and infinite widgets it is **Copy loaded rows**. Both are on every grid but
   the SQL widget's.
-- **Card actions.** The table, server-side, streaming and file widgets' header has a **Chart**
+- **Card actions.** The table, server-side, streaming, file and SQL widgets' header has a **Chart**
   toggle, which switches the card's `chart` setting and with it the card between the table and its
   chart. The table and the chart each keep their own state, and Workspace saves the setting with the
   dashboard and shows the button pressed while the chart shows. A widget whose `chartView.enabled`
@@ -462,9 +462,19 @@ backend answers:
 
 or `{ "schema": ..., "error": "..." }`. An empty query is answered with the schema alone. The editor completes keywords, functions, tables and
 columns from `schema`, with DuckDB-WASM's completion running inside the frame on the package's own
-WebAssembly. The tables and their columns are listed beside the editor. Running a query sends it
-to the backend, which decides what may run: the example backend opens SQLite read-only, with an
-authorizer and a time limit.
+WebAssembly. The tables and their columns are listed in the **Tables** panel beside the editor.
+Running a query sends it to the backend, which decides what may run: the example backend opens
+SQLite read-only, with an authorizer and a time limit.
+
+**The Tables panel.** A click on a table or column inserts its name into the query. The panel's
+right edge is dragged to resize it (or focused and moved with the arrow keys, Home and End), and a
+double-click puts the width back. The panel always starts collapsed to a *Tables* button drawn
+like the grid's own Columns and Filters buttons, in the grid's theme, which opens it; its chevron
+collapses it again. When the backend sends no `schema`, the opened
+panel says what it is for and that the data source did not send its tables. The card's menu item
+**Show or hide tables** (the `tables` action, `core:ui:menu`) takes the panel away and brings it
+back open. Its width and whether it is hidden are saved with the card. Below 520px wide the card
+has no panel.
 
 The card's **Create static widget** button copies the current result into an AgGrid table widget
 of its own, with no parameters and no query: the first 60 columns and the first 1,000 rows, as the
@@ -473,6 +483,13 @@ pass 380,000 bytes, which keeps the copy under Workspace's limit. The button is 
 `freeze` action (`core:ui:button`), and the copy is made with the command
 `core:dashboard:add-widget`, which Workspace takes only right after the click. A static copy is an
 AgGrid table, so it has the table's buttons and menu items.
+
+**Chart.** The card's **Chart** button switches the card's `chart` setting, and with it the result
+between its grid and its chart, as on the table widget, with the card's chart settings. Each query's
+result is charted again with its own columns and all its rows; a result paged on the server charts
+its current page. The chart the user arranges is saved with the card.
+`data["aggrid-sql"].chartView.enabled` opens the card on its chart and turns the setting on
+(`core:config:write`), and `enableCharts: false` turns charting off.
 
 **Parameters.** A query may name parameters as `{{name}}`, such as
 `SELECT * FROM trades WHERE desk = {{desk}} AND quantity > {{min_qty}}`. The **Parameters** button
@@ -553,7 +570,7 @@ texts from `third-party/`, computes the checksum, and writes `plugin.json` with 
 The package Workspace consumes is the folder `dist/ag-grid/<version>/`:
 
 ```
-dist/ag-grid/0.1.0/
+dist/ag-grid/0.1.1/
   plugin.json                                manifest; version and checksum written by the build
   entry.js                                   the AFM module (entry.module)
   entry.css                                  the styles (entry.styles)
@@ -764,7 +781,7 @@ card opens. The card ignores that answer, so any route of the backend that answe
 JSON will do.
 
 For the SQL card, open a dashboard's widget menu with the button at the bottom right, and add
-AgGrid SQL from its category Data. It lists the tables of the schema and runs the user's queries.
+AgGrid SQL from its category Data. Its Tables panel lists the tables of the schema, and it runs the user's queries.
 No backend's `widgets.json` is needed for it.
 
 ### When something is missing

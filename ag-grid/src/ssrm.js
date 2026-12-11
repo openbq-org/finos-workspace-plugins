@@ -226,7 +226,7 @@ export function createDatasource({ query, say, first = null }) {
  * The chart of a server-side grid's current page, which the card's Chart toggle shows and hides:
  * drawn again when the page or its rows change, with the chart type the user picked.
  */
-export function mountPageChart({ api, gridEl, chartEl, chartView, saved, model, tracker }) {
+export function mountPageChart({ api, gridEl, chartEl, chartView, saved, model, onChange, pageOnly = true }) {
   const rowRange = () => {
     const count = api.getDisplayedRowCount();
     if (!count) return null;
@@ -241,12 +241,9 @@ export function mountPageChart({ api, gridEl, chartEl, chartView, saved, model, 
     chartView,
     saved,
     mode: modeOf(model),
-    rowRange,
+    rowRange: pageOnly ? rowRange : null,
     settings: () => chartSettingsOf(model),
-    onChange: (value) => {
-      tracker.state.chartView = value;
-      tracker.persist();
-    },
+    onChange,
   });
   let timer;
   const follow = () => {
@@ -387,7 +384,11 @@ export default {
       detachActions = attachCardActions(api, model);
       filterBar = mountFilterBar(api, root, { before: body, enabled: () => (model.get("config") || {}).filterBar !== false });
       const chartFirst = chartSetting() ?? definition.chartView?.enabled === true;
-      if (chartsOn) chartView = mountPageChart({ api, gridEl, chartEl, chartView: definition.chartView ?? {}, saved: { ...(saved.chartView ?? {}), open: chartFirst }, model, tracker });
+      const onChange = (value) => {
+        tracker.state.chartView = value;
+        tracker.persist();
+      };
+      if (chartsOn) chartView = mountPageChart({ api, gridEl, chartEl, chartView: definition.chartView ?? {}, saved: { ...(saved.chartView ?? {}), open: chartFirst }, model, onChange });
       if (chartView && chartFirst && chartSetting() === undefined) setChartSetting(true);
       tracker.gridRestored();
       say("");

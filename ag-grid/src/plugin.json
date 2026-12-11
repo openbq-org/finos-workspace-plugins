@@ -8853,9 +8853,11 @@
           "core:data:query",
           "core:params:write",
           "core:state:write",
+          "core:config:write",
           "core:export:provide",
           "core:copilot:context",
           "core:ui:button",
+          "core:ui:menu",
           "core:dashboard:add-widget",
           "core:clipboard:write",
           "core:ui:notify",
@@ -8873,7 +8875,7 @@
             },
             "config": {
               "bind": "config",
-              "access": "read"
+              "access": "readwrite"
             },
             "theme": {
               "bind": "theme",
@@ -8918,6 +8920,26 @@
                   "material",
                   "compact"
                 ]
+              },
+              "chart": {
+                "type": "boolean",
+                "title": "Chart",
+                "description": "Shows the chart of the result instead of its table. The chart and the table each keep their own state."
+              },
+              "chartNavigator": {
+                "type": "boolean",
+                "title": "Chart navigator",
+                "description": "A range selector under cartesian charts. Unset follows the widget's chartView."
+              },
+              "chartMiniChart": {
+                "type": "boolean",
+                "title": "Chart navigator with mini chart",
+                "description": "The navigator draws a small copy of the chart. Unset follows the widget's chartView."
+              },
+              "chartDistinctColors": {
+                "type": "boolean",
+                "title": "One colour per bar",
+                "description": "Bar and column charts of one series give each category its own colour."
               }
             }
           },
@@ -8931,10 +8953,23 @@
         },
         "actions": [
           {
+            "id": "chart",
+            "label": "Chart",
+            "icon": "chart",
+            "placement": "navbar",
+            "toggles": "chart"
+          },
+          {
             "id": "freeze",
             "label": "Create static widget",
             "icon": "table",
             "placement": "navbar"
+          },
+          {
+            "id": "tables",
+            "label": "Show or hide tables",
+            "icon": "assets/tables-panel.svg",
+            "placement": "menu"
           }
         ],
         "server": {

@@ -385,3 +385,127 @@ test("serverSide: the first answer is the first page, and a sort is AG Grid's re
     abort.abort();
   }
 });
+
+test("the tables panel is named, always starts collapsed, explains itself when empty, resizes and hides from the card's menu", async () => {
+  const model = makeModel({ data: { columns: ["a"], rows: [[1]] }, params: { [SQL_PARAM]: "" } });
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental });
+  try {
+    const root = el.querySelector(".sx");
+    const body = el.querySelector(".sx-body");
+    const toggle = el.querySelector(".sx-tables-toggle");
+    const list = el.querySelector(".sx-tables-list");
+    const splitter = el.querySelector(".sx-splitter");
+    assert.equal(el.querySelector(".sx-tables-title").textContent, "Tables");
+    assert.equal(root.dataset.tables, "collapsed", "the panel starts collapsed");
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    assert.match(list.textContent, /did not send its tables/);
+    assert.match(list.textContent, /click one to insert its name into the query/);
+    assert.match(list.textContent, /Show or hide tables/);
+
+    el.querySelector(".sx-tables-title").click();
+    assert.equal(root.dataset.tables, "open", "the collapsed rail opens the panel");
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    model.push("data", result);
+    await settle();
+    assert.deepEqual([...list.querySelectorAll(".sx-name")].map((b) => b.textContent), ["trades"]);
+    toggle.click();
+    assert.equal(root.dataset.tables, "collapsed");
+
+    toggle.click();
+    Object.defineProperty(body, "clientWidth", { value: 800, configurable: true });
+    el.querySelector(".sx-tables").getBoundingClientRect = () => ({ width: 180 });
+    splitter.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    assert.equal(splitter.getAttribute("aria-valuenow"), "196");
+    assert.equal(body.style.getPropertyValue("--sx-tables-width"), "min(196px, calc(100% - 200px))");
+    splitter.dispatchEvent(new MouseEvent("pointerdown", { button: 0, clientX: 100, bubbles: true }));
+    splitter.dispatchEvent(new MouseEvent("pointermove", { clientX: 1000, bubbles: true }));
+    assert.equal(splitter.getAttribute("aria-valuenow"), "600", "the editor keeps 200px");
+    splitter.dispatchEvent(new MouseEvent("pointermove", { clientX: 0, bubbles: true }));
+    assert.equal(splitter.getAttribute("aria-valuenow"), "120");
+    splitter.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    splitter.dispatchEvent(new MouseEvent("pointermove", { clientX: 500, bubbles: true }));
+    assert.equal(splitter.getAttribute("aria-valuenow"), "120", "the drag ends on release");
+
+    model.emit("msg:custom", { kind: "workspace-event", name: "action", id: "tables" });
+    assert.equal(root.dataset.tables, "hidden");
+    await settle(700);
+    assert.deepEqual(
+      (({ tablesHidden, tablesWidth }) => ({ tablesHidden, tablesWidth }))(model.get("state")),
+      { tablesHidden: true, tablesWidth: 120 },
+    );
+    assert.equal(Object.hasOwn(model.get("state"), "tablesCollapsed"), false, "opening the panel is not saved");
+  } finally {
+    abort.abort();
+  }
+
+  const reopened = makeModel({ data: { schema }, params: { [SQL_PARAM]: "" }, state: model.get("state") });
+  const second = mount();
+  plugin.initialize({ model: reopened });
+  await plugin.render({ model: reopened, el: second.el, signal: second.abort.signal, experimental });
+  try {
+    const root = second.el.querySelector(".sx");
+    assert.equal(root.dataset.tables, "hidden");
+    assert.equal(second.el.querySelector(".sx-body").style.getPropertyValue("--sx-tables-width"), "min(120px, calc(100% - 200px))");
+    reopened.emit("msg:custom", { kind: "workspace-event", name: "action", id: "tables" });
+    assert.equal(root.dataset.tables, "open");
+    second.el.querySelector(".sx-splitter").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    assert.equal(second.el.querySelector(".sx-body").style.getPropertyValue("--sx-tables-width"), "");
+    await settle(700);
+    assert.equal(reopened.get("state").tablesHidden, undefined);
+    assert.equal(reopened.get("state").tablesWidth, undefined);
+  } finally {
+    second.abort.abort();
+  }
+
+  const third = mount();
+  const listed = makeModel({ data: { schema }, params: { [SQL_PARAM]: "" }, state: { ...reopened.get("state"), tablesCollapsed: false } });
+  plugin.initialize({ model: listed });
+  await plugin.render({ model: listed, el: third.el, signal: third.abort.signal, experimental });
+  try {
+    assert.deepEqual([...third.el.querySelectorAll(".sx-name")].map((b) => b.textContent), ["trades"]);
+    assert.equal(third.el.querySelector(".sx").dataset.tables, "collapsed", "a panel with tables, left open last time, starts collapsed");
+  } finally {
+    third.abort.abort();
+  }
+});
+
+test("the card's Chart toggle shows a chart of the result, follows the next query, and is saved with the card", async () => {
+  const model = makeModel({ data: result, params: { [SQL_PARAM]: "SELECT desk, count(*) AS n FROM trades GROUP BY desk" } });
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental });
+  try {
+    await settle();
+    const api = await liveApi(el);
+    const chartEl = el.querySelector(".ag-table-chart-chart");
+    assert.equal(chartEl.style.visibility, "hidden", "the table shows first");
+    assert.equal(api.getChartModels().length, 0);
+
+    model.push("config", { ...model.get("config"), chart: true });
+    await settle(300);
+    let [chart] = api.getChartModels();
+    assert.ok(chart, "the Chart toggle draws the result");
+    assert.equal(chartEl.style.visibility, "visible");
+    assert.equal(el.querySelector(".sx-grid").style.visibility, "hidden");
+    const rangeOf = ({ cellRange: { rowStartIndex, rowEndIndex, columns } }) => ({ rowStartIndex, rowEndIndex, columns });
+    assert.deepEqual(rangeOf(chart), { rowStartIndex: null, rowEndIndex: null, columns: ["0", "1"] }, "every row of the result");
+
+    const rows = Array.from({ length: 150 }, (_, i) => [`D${i}`, i, i * 2]);
+    model.push("data", { schema, columns: [{ name: "desk", type: "TEXT" }, { name: "qty", type: "INTEGER" }, { name: "twice", type: "INTEGER" }], rows, truncated: false, elapsedMs: 3 });
+    await settle(500);
+    [chart] = api.getChartModels();
+    assert.equal(api.getChartModels().length, 1);
+    assert.deepEqual(rangeOf(chart), { rowStartIndex: null, rowEndIndex: null, columns: ["0", "1", "2"] }, "the next query's columns and all its rows, not only the grid's first page");
+    await settle(700);
+    assert.equal(model.get("state").chartView.open, true, "the chart is saved with the card");
+
+    model.push("config", { ...model.get("config"), chart: false });
+    await settle(100);
+    assert.equal(chartEl.style.visibility, "hidden", "the Chart toggle shows the table again");
+    assert.equal(el.querySelector(".sx-grid").style.visibility, "visible");
+  } finally {
+    abort.abort();
+  }
+});

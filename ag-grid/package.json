@@ -1,6 +1,6 @@
 {
   "name": "workspace-plugin-ag-grid",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Six FINOS Workspace widgets built on AG Grid Enterprise: table, server-side, infinite, streaming, file, and SQL",
   "author": "dlee-bq",

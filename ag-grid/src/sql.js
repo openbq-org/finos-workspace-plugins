@@ -2,7 +2,7 @@ import { renderMarkdown } from "./ag-table-chart/markdown.js";
 import { compactColumnDefs, createGrid, exportsAllowed, formatNumber, gridOptionsFor, applyTheme, paintSite, rowsOf, setLicense, writeGroupedParam } from "./grid.js";
 import { queryName } from "./names.js";
 import { PARAM_TYPES, placeholdersOf, savedSqlParams, savedSqlValues, substitute } from "./sqlParams.js";
-import { backendCall, createDatasource, optionsFor as serverOptionsFor, startColumnsOf, withGroupedParamColumns } from "./ssrm.js";
+import { backendCall, createDatasource, mountPageChart, optionsFor as serverOptionsFor, startColumnsOf, withGroupedParamColumns } from "./ssrm.js";
 import { queryEndpoint } from "./requests.js";
 import { highlightSql } from "./sql/highlight.js";
 
@@ -112,6 +112,10 @@ export function gridRows(result) {
 }
 
 export const ACTION_FREEZE = "freeze";
+export const ACTION_TABLES = "tables";
+const MIN_TABLES_WIDTH = 120;
+const MIN_MAIN_WIDTH = 200;
+const RESIZE_STEP = 16;
 export const STATIC_WIDGET = "table";
 const MAX_STATIC_ROWS = 1000;
 const MAX_STATIC_COLUMNS = 60;
@@ -157,6 +161,39 @@ function element(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+function icon(d) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
+const CHEVRON_ICON = "M10 3 5 8l5 5";
+const TABLE_ICON = "M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6";
+const GRID_LOOK = [
+  "--ag-font-family",
+  "--ag-font-size",
+  "--ag-spacing",
+  "--ag-icon-size",
+  "--ag-side-panel-border",
+  "--ag-side-button-text-color",
+  "--ag-side-button-hover-text-color",
+  "--ag-side-button-hover-background-color",
+  "--ag-side-button-border",
+  "--ag-side-button-vertical-padding",
+  "--ag-side-button-left-padding",
+  "--ag-side-button-right-padding",
+  "--ag-side-button-bar-top-padding",
+];
+
+function savedTablesWidth(value) {
+  return Number.isInteger(value) && value >= MIN_TABLES_WIDTH && value <= 2000 ? value : null;
 }
 
 let lastRun = null;
@@ -217,6 +254,26 @@ export default {
     const body = element("div", "sx-body");
     const tables = element("nav", "sx-tables");
     tables.setAttribute("aria-label", "Tables");
+    const tablesHead = element("div", "sx-tables-head");
+    const tablesIcon = element("span", "sx-tables-icon");
+    tablesIcon.append(icon(TABLE_ICON));
+    const tablesTitle = element("span", "sx-tables-title", "Tables");
+    const tablesToggle = element("button", "sx-tables-toggle");
+    tablesToggle.type = "button";
+    tablesToggle.append(icon(CHEVRON_ICON));
+    const tablesList = element("div", "sx-tables-list");
+    tablesList.id = "sx-tables-list";
+    tablesToggle.setAttribute("aria-controls", tablesList.id);
+    tablesHead.append(tablesIcon, tablesTitle, tablesToggle);
+    tables.append(tablesHead, tablesList);
+    const splitter = element("div", "sx-splitter");
+    splitter.tabIndex = 0;
+    splitter.setAttribute("role", "separator");
+    splitter.setAttribute("aria-orientation", "vertical");
+    splitter.setAttribute("aria-label", "Resize the tables panel");
+    splitter.setAttribute("aria-controls", "sx-tables-list");
+    splitter.setAttribute("aria-valuemin", String(MIN_TABLES_WIDTH));
+    splitter.title = "Drag to resize, double-click to reset";
     const main = element("div", "sx-main");
     const editor = element("textarea", "sx-editor");
     editor.spellcheck = false;
@@ -235,7 +292,7 @@ export default {
     preview.hidden = true;
     preview.setAttribute("aria-live", "polite");
     main.append(editor, syntax, preview, output, popup);
-    body.append(tables, main);
+    body.append(tables, splitter, main);
     root.append(bar, paramStrip, paramEditor, body);
     el.replaceChildren(root);
 
@@ -249,6 +306,11 @@ export default {
     let editorHidden = saved?.editorHidden === true;
     let editorHeight = Number.isInteger(saved?.editorHeight) && saved.editorHeight >= 40 && saved.editorHeight <= 2000 ? saved.editorHeight : null;
     if (editorHeight) editor.style.height = `${editorHeight}px`;
+    let tablesHidden = saved?.tablesHidden === true;
+    let tablesCollapsed = true;
+    let tablesWidth = savedTablesWidth(saved?.tablesWidth);
+    let chartState = saved?.chartView && typeof saved.chartView === "object" ? saved.chartView : null;
+    let tablesStatus = "waiting";
     const syncHighlightScroll = () => {
       syntax.scrollTop = editor.scrollTop;
       syntax.scrollLeft = editor.scrollLeft;
@@ -274,6 +336,8 @@ export default {
 
     let api = null;
     let gridHost = null;
+    let chartEl = null;
+    let chart = null;
     let pending = null;
     let known = [];
     const definition = model.get("definition") || {};
@@ -289,12 +353,51 @@ export default {
           writeGroupedParam({ model, experimental }, paramName, value, forceUpdate);
         },
       },
+      chartView: definition.chartView ?? {},
     };
 
     const destroyGrid = () => {
+      chart?.destroy();
+      chart = null;
       api?.destroy();
       api = null;
     };
+
+    const chartSetting = () => (model.get("config") || {}).chart;
+    const setChartSetting = (on) => {
+      try {
+        model.set("config", { ...(model.get("config") || {}), chart: on });
+        Promise.resolve(model.save_changes()).catch(() => {});
+      } catch {}
+    };
+    const placeGrid = () => {
+      gridHost = element("div", "sx-grid");
+      chartEl = element("div", "ag-table-chart-chart");
+      Object.assign(chartEl.style, { position: "absolute", inset: "0", visibility: "hidden" });
+      output.replaceChildren(gridHost, chartEl);
+    };
+    const mountChart = (pageOnly) => {
+      if (definition.enableCharts === false) return;
+      const chartFirst = chartSetting() ?? definition.chartView?.enabled === true;
+      const onChange = (value) => {
+        chartState = value;
+        save();
+      };
+      chart = mountPageChart({ api, gridEl: gridHost, chartEl, chartView: definition.chartView ?? {}, saved: { ...(chartState ?? {}), open: chartFirst }, model, onChange, pageOnly });
+      if (chartFirst && chartSetting() === undefined) setChartSetting(true);
+    };
+
+    const matchGridLook = () => {
+      const wrapper = gridHost?.querySelector(".ag-root-wrapper");
+      if (!wrapper) return;
+      const style = getComputedStyle(wrapper);
+      for (const name of GRID_LOOK) {
+        const value = style.getPropertyValue(name).trim();
+        if (value) tables.style.setProperty(name, value);
+        else tables.style.removeProperty(name);
+      }
+    };
+    const matchGridLookSoon = () => (globalThis.requestAnimationFrame ?? setTimeout)(matchGridLook);
 
     const showMessage = (text, kind) => {
       destroyGrid();
@@ -314,9 +417,10 @@ export default {
         api.setGridOption("rowData", rowData);
         return;
       }
-      gridHost = element("div", "sx-grid");
-      output.replaceChildren(gridHost);
+      placeGrid();
       api = createGrid(gridHost, gridOptionsFor({ model, columnDefs, rowData, pagination: rowData.length > 100, context }));
+      mountChart(false);
+      matchGridLookSoon();
     };
 
     /**
@@ -325,12 +429,13 @@ export default {
      */
     const showServerGrid = (data) => {
       destroyGrid();
-      gridHost = element("div", "sx-grid");
-      output.replaceChildren(gridHost);
+      placeGrid();
       const columns = startColumnsOf(data) ?? [];
       const columnDefs = withGroupedParamColumns(compactColumnDefs(columns, data.rowData ?? []), definition.columnsDefs);
       const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), first: data, say: (text) => { if (text) status.textContent = text; } });
       api = createGrid(gridHost, serverOptionsFor({ model, definition, columnDefs, datasource, context }));
+      mountChart(true);
+      matchGridLookSoon();
       paging = true;
     };
 
@@ -365,8 +470,23 @@ export default {
         list.append(item);
       }
       const notes = schema.skipped.map((text) => element("p", "sx-note", `Not read: ${text}`));
-      if (!schema.tables.length) notes.unshift(element("p", "sx-note", "No tables."));
-      tables.replaceChildren(list, ...notes);
+      if (!schema.tables.length) {
+        showNoTables("The database has no tables.", notes);
+        return;
+      }
+      tablesStatus = "listed";
+      tablesList.replaceChildren(list, ...notes);
+      drawPanel();
+    };
+
+    const showNoTables = (reason, notes = []) => {
+      tablesStatus = "empty";
+      tablesList.replaceChildren(
+        element("p", "sx-note", reason),
+        element("p", "sx-note", "This panel lists the database's tables and their columns: click one to insert its name into the query. Hide the panel from the card's menu with Show or hide tables."),
+        ...notes,
+      );
+      drawPanel();
     };
 
     const onData = () => show(model.get("data"), paramSql());
@@ -381,7 +501,7 @@ export default {
         known = schema.tables;
         showTables(schema);
         mirror();
-      }
+      } else if (tablesStatus === "waiting") showNoTables("This data source did not send its tables.");
       if (paging && pending === null) return;
       const result = resultOf(data);
       run.disabled = false;
@@ -472,6 +592,7 @@ export default {
       if (signal.aborted) return;
       if (typeof answer?.error === "string") {
         engine.textContent = "";
+        showNoTables("The tables could not be read.");
         showMessage(answer.error, "error");
         return;
       }
@@ -494,7 +615,16 @@ export default {
     const save = () => {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
-        model.set("state", { sql: editor.value, sqlParams: sqlDefs, sqlValues, editorHidden, ...(editorHeight ? { editorHeight } : {}) });
+        model.set("state", {
+          sql: editor.value,
+          sqlParams: sqlDefs,
+          sqlValues,
+          editorHidden,
+          ...(editorHeight ? { editorHeight } : {}),
+          ...(tablesHidden ? { tablesHidden } : {}),
+          ...(tablesWidth ? { tablesWidth } : {}),
+          ...(chartState ? { chartView: chartState } : {}),
+        });
         model.save_changes();
       }, SAVE_MS);
     };
@@ -705,6 +835,77 @@ export default {
       })
       : null;
     editorResize?.observe(editor);
+
+    const maxTablesWidth = () => Math.max(MIN_TABLES_WIDTH, body.clientWidth - splitter.offsetWidth - MIN_MAIN_WIDTH);
+    const syncSplitter = () => {
+      splitter.setAttribute("aria-valuemax", String(maxTablesWidth()));
+      splitter.setAttribute("aria-valuenow", String(Math.round(tablesWidth ?? tables.getBoundingClientRect().width)));
+    };
+    const drawPanel = () => {
+      root.dataset.tables = tablesHidden ? "hidden" : tablesCollapsed ? "collapsed" : "open";
+      tablesToggle.setAttribute("aria-expanded", String(!tablesCollapsed));
+      tablesToggle.title = tablesCollapsed ? "Expand the tables panel" : "Collapse the tables panel";
+      tablesToggle.setAttribute("aria-label", tablesToggle.title);
+      if (tablesWidth) body.style.setProperty("--sx-tables-width", `min(${tablesWidth}px, calc(100% - ${MIN_MAIN_WIDTH}px))`);
+      else body.style.removeProperty("--sx-tables-width");
+    };
+    const setCollapsed = (collapsed) => {
+      tablesCollapsed = collapsed;
+      drawPanel();
+    };
+    const toggleTables = () => {
+      tablesHidden = !tablesHidden;
+      if (!tablesHidden) tablesCollapsed = false;
+      drawPanel();
+      save();
+    };
+    const setTablesWidth = (width) => {
+      tablesWidth = Math.round(Math.max(MIN_TABLES_WIDTH, Math.min(width, maxTablesWidth())));
+      drawPanel();
+      syncSplitter();
+    };
+    tablesToggle.addEventListener("click", () => setCollapsed(!tablesCollapsed));
+    tablesHead.addEventListener("click", (event) => {
+      if (tablesCollapsed && !tablesToggle.contains(event.target)) setCollapsed(false);
+    });
+    let drag = null;
+    const endDrag = () => {
+      if (!drag) return;
+      drag = null;
+      delete root.dataset.resizing;
+      save();
+    };
+    splitter.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      splitter.setPointerCapture?.(event.pointerId);
+      drag = { x: event.clientX, width: tables.getBoundingClientRect().width };
+      root.dataset.resizing = "";
+    });
+    splitter.addEventListener("pointermove", (event) => {
+      if (drag) setTablesWidth(drag.width + event.clientX - drag.x);
+    });
+    splitter.addEventListener("pointerup", endDrag);
+    splitter.addEventListener("pointercancel", endDrag);
+    splitter.addEventListener("lostpointercapture", endDrag);
+    splitter.addEventListener("dblclick", () => {
+      tablesWidth = null;
+      drawPanel();
+      save();
+    });
+    splitter.addEventListener("focus", syncSplitter);
+    splitter.addEventListener("keydown", (event) => {
+      const step = event.shiftKey ? RESIZE_STEP * 4 : RESIZE_STEP;
+      const current = tables.getBoundingClientRect().width;
+      const next = { ArrowLeft: current - step, ArrowRight: current + step, Home: MIN_TABLES_WIDTH, End: maxTablesWidth() }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      setTablesWidth(next);
+      save();
+    });
+    tablesList.replaceChildren(element("p", "sx-note", "Reading the tables…"));
+    drawPanel();
+
     setEditorHidden(editorHidden);
     drawParams();
     updateBadge();
@@ -868,19 +1069,33 @@ export default {
         status.textContent = error instanceof Error ? error.message : String(error);
       }
     };
+    const onChartSetting = () => {
+      if (!api) return;
+      const on = chartSetting() === true;
+      if (chart) return chart.show(on);
+      if (!on) return;
+      notify("info", "Charts are off for this widget.");
+      setChartSetting(false);
+    };
+
     const onEvent = (event) => {
-      if (event?.kind === "workspace-event" && event.name === "action" && event.id === ACTION_FREEZE) freeze();
+      if (event?.kind !== "workspace-event" || event.name !== "action") return;
+      if (event.id === ACTION_FREEZE) freeze();
+      else if (event.id === ACTION_TABLES) toggleTables();
     };
 
     const onTheme = () => {
       paintSite(model.get("theme"), root);
-      applyTheme(api, model);
+      const mode = applyTheme(api, model);
+      if (mode) chart?.setMode(mode);
+      matchGridLookSoon();
     };
 
     model.on("change:data", onData);
     model.on("change:params", onParams);
     model.on("change:theme", onTheme);
     model.on("change:config", onTheme);
+    model.on("change:config", onChartSetting);
     model.on("msg:custom", onEvent);
     signal.addEventListener("abort", () => {
       editorResize?.disconnect();
@@ -890,6 +1105,7 @@ export default {
       model.off("change:params", onParams);
       model.off("change:theme", onTheme);
       model.off("change:config", onTheme);
+      model.off("change:config", onChartSetting);
       model.off("msg:custom", onEvent);
       destroyGrid();
     });

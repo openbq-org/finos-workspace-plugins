@@ -186,7 +186,7 @@ body[data-mode="light"] {
   --sx-comment: #9ab2c0;
 }
 
-.sx button {
+.sx button:not(.sx-output *) {
   font: inherit;
   color: inherit;
 }
@@ -230,23 +230,174 @@ body[data-mode="light"] {
 
 .sx-body {
   display: grid;
-  grid-template-columns: minmax(140px, 22%) 1fr;
+  grid-template-columns: var(--sx-tables-width, minmax(140px, 22%)) 5px 1fr;
   min-height: 0;
 }
 
+.sx[data-tables="collapsed"] .sx-body {
+  grid-template-columns: auto 1fr;
+}
+
+.sx[data-tables="hidden"] .sx-body {
+  grid-template-columns: 1fr;
+}
+
+.sx[data-tables="hidden"] .sx-tables,
+.sx[data-tables="hidden"] .sx-splitter,
+.sx[data-tables="collapsed"] .sx-splitter,
+.sx[data-tables="collapsed"] .sx-tables-list {
+  display: none;
+}
+
 @container (max-width: 520px) {
-  .sx-body {
+  .sx[data-tables] .sx-body {
     grid-template-columns: 1fr;
   }
-  .sx-tables {
+  .sx[data-tables] .sx-tables,
+  .sx[data-tables] .sx-splitter {
     display: none;
   }
 }
 
 .sx-tables {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sx-tables-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ag-spacing, 4px);
+  padding: 4px 4px 4px 8px;
+  font-family: var(--ag-font-family);
+  font-size: var(--ag-font-size);
+  line-height: normal;
+  color: var(--ag-side-button-text-color);
+}
+
+.sx-tables-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+}
+
+.sx-tables-icon svg {
+  width: var(--ag-icon-size, 16px);
+  height: var(--ag-icon-size, 16px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.sx-tables-title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sx-tables-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.sx-tables-toggle:hover,
+.sx-tables-toggle:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ws-foreground) 10%, transparent);
+}
+
+.sx-tables-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sx-tables-list {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
-  border-right: 1px solid var(--ws-border);
-  padding: 6px 4px;
+  padding: 2px 4px 6px;
+}
+
+.sx[data-tables="collapsed"] .sx-tables {
+  padding-top: var(--ag-side-button-bar-top-padding, 16px);
+  border-right: var(--ag-side-panel-border, 1px solid var(--ws-border));
+}
+
+.sx[data-tables="collapsed"] .sx-tables-head {
+  flex: none;
+  flex-direction: column;
+  padding: var(--ag-side-button-vertical-padding, 12px) var(--ag-side-button-right-padding, 4px) var(--ag-side-button-vertical-padding, 12px) var(--ag-side-button-left-padding, 4px);
+  border-top: var(--ag-side-button-border, 1px solid var(--ws-border));
+  border-bottom: var(--ag-side-button-border, 1px solid var(--ws-border));
+  cursor: pointer;
+}
+
+.sx[data-tables="collapsed"] .sx-tables-head:hover {
+  color: var(--ag-side-button-hover-text-color);
+  background-color: var(--ag-side-button-hover-background-color);
+}
+
+.sx[data-tables="collapsed"] .sx-tables-title {
+  flex: none;
+  overflow: visible;
+  writing-mode: vertical-lr;
+}
+
+.sx[data-tables="collapsed"] .sx-tables-toggle {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  opacity: 1;
+}
+
+.sx[data-tables="collapsed"] .sx-tables-toggle:focus-visible {
+  background: transparent;
+  outline: 2px solid var(--ws-accent);
+  outline-offset: -2px;
+}
+
+.sx[data-tables="collapsed"] .sx-tables-toggle svg {
+  display: none;
+}
+
+.sx-splitter {
+  cursor: col-resize;
+  touch-action: none;
+  background: linear-gradient(var(--ws-border), var(--ws-border)) center / 1px 100% no-repeat;
+}
+
+.sx-splitter:hover,
+.sx-splitter:focus-visible,
+.sx[data-resizing] .sx-splitter {
+  outline: none;
+  background: linear-gradient(var(--ws-accent), var(--ws-accent)) center / 3px 100% no-repeat;
+}
+
+.sx[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .sx-tree,
@@ -348,6 +499,7 @@ body[data-mode="light"] {
 }
 
 .sx-output {
+  position: relative;
   overflow: auto;
   min-height: 0;
 }

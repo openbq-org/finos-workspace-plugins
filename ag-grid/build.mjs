@@ -14,6 +14,7 @@ const FILES = {
   "assets/icon.svg": join(root, "src/assets/icon.svg"),
   "assets/autosize.svg": join(root, "src/assets/autosize.svg"),
   "assets/transpose.svg": join(root, "src/assets/transpose.svg"),
+  "assets/tables-panel.svg": join(root, "src/assets/tables-panel.svg"),
   "entry.css": join(root, "src/entry.css"),
   "assets/duckdb-eh.wasm": join(duckdbDist, "duckdb-eh.wasm"),
   "assets/duckdb-browser-eh.worker.js": join(duckdbDist, "duckdb-browser-eh.worker.js"),
