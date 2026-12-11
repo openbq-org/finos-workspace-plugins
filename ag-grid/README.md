@@ -462,9 +462,18 @@ backend answers:
 
 or `{ "schema": ..., "error": "..." }`. An empty query is answered with the schema alone. The editor completes keywords, functions, tables and
 columns from `schema`, with DuckDB-WASM's completion running inside the frame on the package's own
-WebAssembly. The tables and their columns are listed beside the editor. Running a query sends it
-to the backend, which decides what may run: the example backend opens SQLite read-only, with an
-authorizer and a time limit.
+WebAssembly. The tables and their columns are listed in the **Tables** panel beside the editor.
+Running a query sends it to the backend, which decides what may run: the example backend opens
+SQLite read-only, with an authorizer and a time limit.
+
+**The Tables panel.** A click on a table or column inserts its name into the query. The panel's
+right edge is dragged to resize it (or focused and moved with the arrow keys, Home and End), and a
+double-click puts the width back. The panel always starts collapsed to a narrow *Tables* rail,
+which opens it; its chevron collapses it again. When the backend sends no `schema`, the opened
+panel says what it is for and that the data source did not send its tables. The card's menu item
+**Show or hide tables** (the `tables` action, `core:ui:menu`) takes the panel away and brings it
+back open. Its width and whether it is hidden are saved with the card. Below 520px wide the card
+has no panel.
 
 The card's **Create static widget** button copies the current result into an AgGrid table widget
 of its own, with no parameters and no query: the first 60 columns and the first 1,000 rows, as the
@@ -764,7 +773,7 @@ card opens. The card ignores that answer, so any route of the backend that answe
 JSON will do.
 
 For the SQL card, open a dashboard's widget menu with the button at the bottom right, and add
-AgGrid SQL from its category Data. It lists the tables of the schema and runs the user's queries.
+AgGrid SQL from its category Data. Its Tables panel lists the tables of the schema, and it runs the user's queries.
 No backend's `widgets.json` is needed for it.
 
 ### When something is missing

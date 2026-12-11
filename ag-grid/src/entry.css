@@ -230,23 +230,141 @@ body[data-mode="light"] {
 
 .sx-body {
   display: grid;
-  grid-template-columns: minmax(140px, 22%) 1fr;
+  grid-template-columns: var(--sx-tables-width, minmax(140px, 22%)) 5px 1fr;
   min-height: 0;
 }
 
+.sx[data-tables="collapsed"] .sx-body {
+  grid-template-columns: 26px 1fr;
+}
+
+.sx[data-tables="hidden"] .sx-body {
+  grid-template-columns: 1fr;
+}
+
+.sx[data-tables="hidden"] .sx-tables,
+.sx[data-tables="hidden"] .sx-splitter,
+.sx[data-tables="collapsed"] .sx-splitter,
+.sx[data-tables="collapsed"] .sx-tables-list {
+  display: none;
+}
+
 @container (max-width: 520px) {
-  .sx-body {
+  .sx[data-tables] .sx-body {
     grid-template-columns: 1fr;
   }
-  .sx-tables {
+  .sx[data-tables] .sx-tables,
+  .sx[data-tables] .sx-splitter {
     display: none;
   }
 }
 
 .sx-tables {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sx-tables-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sx-tables-title {
+  flex: 1;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sx-tables-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.sx-tables-toggle:hover,
+.sx-tables-toggle:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ws-foreground) 10%, transparent);
+}
+
+.sx-tables-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sx-tables-list {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
+  padding: 2px 4px 6px;
+}
+
+.sx[data-tables="collapsed"] .sx-tables {
   border-right: 1px solid var(--ws-border);
-  padding: 6px 4px;
+}
+
+.sx[data-tables="collapsed"] .sx-tables-head {
+  flex: 1;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.sx[data-tables="collapsed"] .sx-tables-head:hover .sx-tables-title {
+  opacity: 1;
+}
+
+.sx[data-tables="collapsed"] .sx-tables-title {
+  flex: none;
+  writing-mode: vertical-rl;
+}
+
+.sx[data-tables="collapsed"] .sx-tables-toggle svg {
+  transform: rotate(180deg);
+}
+
+.sx-splitter {
+  cursor: col-resize;
+  touch-action: none;
+  background: linear-gradient(var(--ws-border), var(--ws-border)) center / 1px 100% no-repeat;
+}
+
+.sx-splitter:hover,
+.sx-splitter:focus-visible,
+.sx[data-resizing] .sx-splitter {
+  outline: none;
+  background: linear-gradient(var(--ws-accent), var(--ws-accent)) center / 3px 100% no-repeat;
+}
+
+.sx[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .sx-tree,

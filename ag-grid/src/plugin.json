@@ -8856,6 +8856,7 @@
           "core:export:provide",
           "core:copilot:context",
           "core:ui:button",
+          "core:ui:menu",
           "core:dashboard:add-widget",
           "core:clipboard:write",
           "core:ui:notify",
@@ -8935,6 +8936,12 @@
             "label": "Create static widget",
             "icon": "table",
             "placement": "navbar"
+          },
+          {
+            "id": "tables",
+            "label": "Show or hide tables",
+            "icon": "assets/tables-panel.svg",
+            "placement": "menu"
           }
         ],
         "server": {

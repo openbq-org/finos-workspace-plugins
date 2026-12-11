@@ -129,7 +129,7 @@ test("the grid widgets have the card's Chart toggle and menu items, and the SQL 
   assert.ok(widgets.find((w) => w.id === "table").permissions.includes("core:download:save"));
   for (const widget of widgets) assert.ok(widget.actions.filter((a) => a.placement === "navbar").length <= 3, `${widget.id} has at most three card buttons`);
   const sql = widgets.find((w) => w.id === "sql");
-  assert.deepEqual(sql.actions.map((a) => a.id), ["freeze"]);
+  assert.deepEqual(sql.actions.map((a) => [a.id, a.placement]), [["freeze", "navbar"], ["tables", "menu"]]);
   assert.ok(sql.permissions.includes("core:dashboard:add-widget"));
   assert.ok(widgets.find((w) => w.id === "table").permissions.includes("core:dashboard:add-widget"), "the table adds its chart as a widget");
   assert.ok(widgets.find((w) => w.id === "table").artifact);
