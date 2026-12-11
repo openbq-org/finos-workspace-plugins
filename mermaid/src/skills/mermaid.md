@@ -16,6 +16,7 @@ Use the Mermaid component (`mermaid/diagram`) to show a diagram in the conversat
 | An idea broken into branches | `mindmap` |
 | Events in time order | `timeline` |
 | Branches and commits | `gitGraph` |
+| Values across categories, as bars or a line | `xychart-beta` |
 
 ## The data
 
@@ -50,8 +51,9 @@ Settings go in `config`: `look` (`classic`, `handDrawn`, `neo`), `curve` (the li
 
 A Mermaid card on a dashboard keeps the data it was made with. Change it through its settings with `update_widget`, in `ui_args.config`:
 
-- To change the diagram, read the card's current text (its widget context's `source`), and send the whole new text as `diagram`. An empty `diagram` draws the card's own data again.
+- To change the diagram, call `get_widget_data` on the card first: its widget context's `source` is the text it draws. Send the whole new text as `diagram`. An empty `diagram` draws the card's own data again.
 - To change how it looks, send only the settings the user asked to change, such as `{ "look": "handDrawn" }` or `{ "nodeSpacing": 30 }`. Settings you leave out keep their values.
+- A setting cannot be removed, only set again. To undo `look`, `curve`, `fontSize` or `wrap`, send its default: `"classic"`, `"basis"`, `14` or `false`. `nodeSpacing` and `rankSpacing` have no single default, so set them only when the user asks.
 - The options for each type cannot be changed on a card. When the user wants one, write it into the diagram text's front matter, `---\nconfig:\n  sequence:\n    showSequenceNumbers: true\n---`, and send that text as `diagram`.
 
 ## Rules
