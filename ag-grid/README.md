@@ -61,7 +61,7 @@ package serves FINOS Workspace and BQ Workspace.
   it. **Copy all rows** copies the rows the user sees, with their headers, as tab-separated text;
   on the server-side and infinite widgets it is **Copy loaded rows**. Both are on every grid but
   the SQL widget's.
-- **Card actions.** The table, server-side, streaming and file widgets' header has a **Chart**
+- **Card actions.** The table, server-side, streaming, file and SQL widgets' header has a **Chart**
   toggle, which switches the card's `chart` setting and with it the card between the table and its
   chart. The table and the chart each keep their own state, and Workspace saves the setting with the
   dashboard and shows the button pressed while the chart shows. A widget whose `chartView.enabled`
@@ -468,8 +468,9 @@ SQLite read-only, with an authorizer and a time limit.
 
 **The Tables panel.** A click on a table or column inserts its name into the query. The panel's
 right edge is dragged to resize it (or focused and moved with the arrow keys, Home and End), and a
-double-click puts the width back. The panel always starts collapsed to a narrow *Tables* rail,
-which opens it; its chevron collapses it again. When the backend sends no `schema`, the opened
+double-click puts the width back. The panel always starts collapsed to a *Tables* button drawn
+like the grid's own Columns and Filters buttons, in the grid's theme, which opens it; its chevron
+collapses it again. When the backend sends no `schema`, the opened
 panel says what it is for and that the data source did not send its tables. The card's menu item
 **Show or hide tables** (the `tables` action, `core:ui:menu`) takes the panel away and brings it
 back open. Its width and whether it is hidden are saved with the card. Below 520px wide the card
@@ -482,6 +483,13 @@ pass 380,000 bytes, which keeps the copy under Workspace's limit. The button is 
 `freeze` action (`core:ui:button`), and the copy is made with the command
 `core:dashboard:add-widget`, which Workspace takes only right after the click. A static copy is an
 AgGrid table, so it has the table's buttons and menu items.
+
+**Chart.** The card's **Chart** button switches the card's `chart` setting, and with it the result
+between its grid and its chart, as on the table widget, with the card's chart settings. Each query's
+result is charted again with its own columns and all its rows; a result paged on the server charts
+its current page. The chart the user arranges is saved with the card.
+`data["aggrid-sql"].chartView.enabled` opens the card on its chart and turns the setting on
+(`core:config:write`), and `enableCharts: false` turns charting off.
 
 **Parameters.** A query may name parameters as `{{name}}`, such as
 `SELECT * FROM trades WHERE desk = {{desk}} AND quantity > {{min_qty}}`. The **Parameters** button

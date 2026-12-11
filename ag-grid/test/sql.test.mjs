@@ -470,3 +470,42 @@ test("the tables panel is named, always starts collapsed, explains itself when e
     third.abort.abort();
   }
 });
+
+test("the card's Chart toggle shows a chart of the result, follows the next query, and is saved with the card", async () => {
+  const model = makeModel({ data: result, params: { [SQL_PARAM]: "SELECT desk, count(*) AS n FROM trades GROUP BY desk" } });
+  const { el, abort } = mount();
+  plugin.initialize({ model });
+  await plugin.render({ model, el, signal: abort.signal, experimental });
+  try {
+    await settle();
+    const api = await liveApi(el);
+    const chartEl = el.querySelector(".ag-table-chart-chart");
+    assert.equal(chartEl.style.visibility, "hidden", "the table shows first");
+    assert.equal(api.getChartModels().length, 0);
+
+    model.push("config", { ...model.get("config"), chart: true });
+    await settle(300);
+    let [chart] = api.getChartModels();
+    assert.ok(chart, "the Chart toggle draws the result");
+    assert.equal(chartEl.style.visibility, "visible");
+    assert.equal(el.querySelector(".sx-grid").style.visibility, "hidden");
+    const rangeOf = ({ cellRange: { rowStartIndex, rowEndIndex, columns } }) => ({ rowStartIndex, rowEndIndex, columns });
+    assert.deepEqual(rangeOf(chart), { rowStartIndex: null, rowEndIndex: null, columns: ["0", "1"] }, "every row of the result");
+
+    const rows = Array.from({ length: 150 }, (_, i) => [`D${i}`, i, i * 2]);
+    model.push("data", { schema, columns: [{ name: "desk", type: "TEXT" }, { name: "qty", type: "INTEGER" }, { name: "twice", type: "INTEGER" }], rows, truncated: false, elapsedMs: 3 });
+    await settle(500);
+    [chart] = api.getChartModels();
+    assert.equal(api.getChartModels().length, 1);
+    assert.deepEqual(rangeOf(chart), { rowStartIndex: null, rowEndIndex: null, columns: ["0", "1", "2"] }, "the next query's columns and all its rows, not only the grid's first page");
+    await settle(700);
+    assert.equal(model.get("state").chartView.open, true, "the chart is saved with the card");
+
+    model.push("config", { ...model.get("config"), chart: false });
+    await settle(100);
+    assert.equal(chartEl.style.visibility, "hidden", "the Chart toggle shows the table again");
+    assert.equal(el.querySelector(".sx-grid").style.visibility, "visible");
+  } finally {
+    abort.abort();
+  }
+});

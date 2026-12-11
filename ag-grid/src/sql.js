@@ -2,7 +2,7 @@ import { renderMarkdown } from "./ag-table-chart/markdown.js";
 import { compactColumnDefs, createGrid, exportsAllowed, formatNumber, gridOptionsFor, applyTheme, paintSite, rowsOf, setLicense, writeGroupedParam } from "./grid.js";
 import { queryName } from "./names.js";
 import { PARAM_TYPES, placeholdersOf, savedSqlParams, savedSqlValues, substitute } from "./sqlParams.js";
-import { backendCall, createDatasource, optionsFor as serverOptionsFor, startColumnsOf, withGroupedParamColumns } from "./ssrm.js";
+import { backendCall, createDatasource, mountPageChart, optionsFor as serverOptionsFor, startColumnsOf, withGroupedParamColumns } from "./ssrm.js";
 import { queryEndpoint } from "./requests.js";
 import { highlightSql } from "./sql/highlight.js";
 
@@ -163,16 +163,34 @@ function element(tag, className, text) {
   return node;
 }
 
-function chevron() {
+function icon(d) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", "M10 3 5 8l5 5");
+  path.setAttribute("d", d);
   svg.append(path);
   return svg;
 }
+
+const CHEVRON_ICON = "M10 3 5 8l5 5";
+const TABLE_ICON = "M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6";
+const GRID_LOOK = [
+  "--ag-font-family",
+  "--ag-font-size",
+  "--ag-spacing",
+  "--ag-icon-size",
+  "--ag-side-panel-border",
+  "--ag-side-button-text-color",
+  "--ag-side-button-hover-text-color",
+  "--ag-side-button-hover-background-color",
+  "--ag-side-button-border",
+  "--ag-side-button-vertical-padding",
+  "--ag-side-button-left-padding",
+  "--ag-side-button-right-padding",
+  "--ag-side-button-bar-top-padding",
+];
 
 function savedTablesWidth(value) {
   return Number.isInteger(value) && value >= MIN_TABLES_WIDTH && value <= 2000 ? value : null;
@@ -237,14 +255,16 @@ export default {
     const tables = element("nav", "sx-tables");
     tables.setAttribute("aria-label", "Tables");
     const tablesHead = element("div", "sx-tables-head");
+    const tablesIcon = element("span", "sx-tables-icon");
+    tablesIcon.append(icon(TABLE_ICON));
     const tablesTitle = element("span", "sx-tables-title", "Tables");
     const tablesToggle = element("button", "sx-tables-toggle");
     tablesToggle.type = "button";
-    tablesToggle.append(chevron());
+    tablesToggle.append(icon(CHEVRON_ICON));
     const tablesList = element("div", "sx-tables-list");
     tablesList.id = "sx-tables-list";
     tablesToggle.setAttribute("aria-controls", tablesList.id);
-    tablesHead.append(tablesTitle, tablesToggle);
+    tablesHead.append(tablesIcon, tablesTitle, tablesToggle);
     tables.append(tablesHead, tablesList);
     const splitter = element("div", "sx-splitter");
     splitter.tabIndex = 0;
@@ -289,6 +309,7 @@ export default {
     let tablesHidden = saved?.tablesHidden === true;
     let tablesCollapsed = true;
     let tablesWidth = savedTablesWidth(saved?.tablesWidth);
+    let chartState = saved?.chartView && typeof saved.chartView === "object" ? saved.chartView : null;
     let tablesStatus = "waiting";
     const syncHighlightScroll = () => {
       syntax.scrollTop = editor.scrollTop;
@@ -315,6 +336,8 @@ export default {
 
     let api = null;
     let gridHost = null;
+    let chartEl = null;
+    let chart = null;
     let pending = null;
     let known = [];
     const definition = model.get("definition") || {};
@@ -330,12 +353,51 @@ export default {
           writeGroupedParam({ model, experimental }, paramName, value, forceUpdate);
         },
       },
+      chartView: definition.chartView ?? {},
     };
 
     const destroyGrid = () => {
+      chart?.destroy();
+      chart = null;
       api?.destroy();
       api = null;
     };
+
+    const chartSetting = () => (model.get("config") || {}).chart;
+    const setChartSetting = (on) => {
+      try {
+        model.set("config", { ...(model.get("config") || {}), chart: on });
+        Promise.resolve(model.save_changes()).catch(() => {});
+      } catch {}
+    };
+    const placeGrid = () => {
+      gridHost = element("div", "sx-grid");
+      chartEl = element("div", "ag-table-chart-chart");
+      Object.assign(chartEl.style, { position: "absolute", inset: "0", visibility: "hidden" });
+      output.replaceChildren(gridHost, chartEl);
+    };
+    const mountChart = (pageOnly) => {
+      if (definition.enableCharts === false) return;
+      const chartFirst = chartSetting() ?? definition.chartView?.enabled === true;
+      const onChange = (value) => {
+        chartState = value;
+        save();
+      };
+      chart = mountPageChart({ api, gridEl: gridHost, chartEl, chartView: definition.chartView ?? {}, saved: { ...(chartState ?? {}), open: chartFirst }, model, onChange, pageOnly });
+      if (chartFirst && chartSetting() === undefined) setChartSetting(true);
+    };
+
+    const matchGridLook = () => {
+      const wrapper = gridHost?.querySelector(".ag-root-wrapper");
+      if (!wrapper) return;
+      const style = getComputedStyle(wrapper);
+      for (const name of GRID_LOOK) {
+        const value = style.getPropertyValue(name).trim();
+        if (value) tables.style.setProperty(name, value);
+        else tables.style.removeProperty(name);
+      }
+    };
+    const matchGridLookSoon = () => (globalThis.requestAnimationFrame ?? setTimeout)(matchGridLook);
 
     const showMessage = (text, kind) => {
       destroyGrid();
@@ -355,9 +417,10 @@ export default {
         api.setGridOption("rowData", rowData);
         return;
       }
-      gridHost = element("div", "sx-grid");
-      output.replaceChildren(gridHost);
+      placeGrid();
       api = createGrid(gridHost, gridOptionsFor({ model, columnDefs, rowData, pagination: rowData.length > 100, context }));
+      mountChart(false);
+      matchGridLookSoon();
     };
 
     /**
@@ -366,12 +429,13 @@ export default {
      */
     const showServerGrid = (data) => {
       destroyGrid();
-      gridHost = element("div", "sx-grid");
-      output.replaceChildren(gridHost);
+      placeGrid();
       const columns = startColumnsOf(data) ?? [];
       const columnDefs = withGroupedParamColumns(compactColumnDefs(columns, data.rowData ?? []), definition.columnsDefs);
       const datasource = createDatasource({ query: (body) => queryEndpoint(experimental, body), first: data, say: (text) => { if (text) status.textContent = text; } });
       api = createGrid(gridHost, serverOptionsFor({ model, definition, columnDefs, datasource, context }));
+      mountChart(true);
+      matchGridLookSoon();
       paging = true;
     };
 
@@ -559,6 +623,7 @@ export default {
           ...(editorHeight ? { editorHeight } : {}),
           ...(tablesHidden ? { tablesHidden } : {}),
           ...(tablesWidth ? { tablesWidth } : {}),
+          ...(chartState ? { chartView: chartState } : {}),
         });
         model.save_changes();
       }, SAVE_MS);
@@ -1004,6 +1069,15 @@ export default {
         status.textContent = error instanceof Error ? error.message : String(error);
       }
     };
+    const onChartSetting = () => {
+      if (!api) return;
+      const on = chartSetting() === true;
+      if (chart) return chart.show(on);
+      if (!on) return;
+      notify("info", "Charts are off for this widget.");
+      setChartSetting(false);
+    };
+
     const onEvent = (event) => {
       if (event?.kind !== "workspace-event" || event.name !== "action") return;
       if (event.id === ACTION_FREEZE) freeze();
@@ -1012,13 +1086,16 @@ export default {
 
     const onTheme = () => {
       paintSite(model.get("theme"), root);
-      applyTheme(api, model);
+      const mode = applyTheme(api, model);
+      if (mode) chart?.setMode(mode);
+      matchGridLookSoon();
     };
 
     model.on("change:data", onData);
     model.on("change:params", onParams);
     model.on("change:theme", onTheme);
     model.on("change:config", onTheme);
+    model.on("change:config", onChartSetting);
     model.on("msg:custom", onEvent);
     signal.addEventListener("abort", () => {
       editorResize?.disconnect();
@@ -1028,6 +1105,7 @@ export default {
       model.off("change:params", onParams);
       model.off("change:theme", onTheme);
       model.off("change:config", onTheme);
+      model.off("change:config", onChartSetting);
       model.off("msg:custom", onEvent);
       destroyGrid();
     });
