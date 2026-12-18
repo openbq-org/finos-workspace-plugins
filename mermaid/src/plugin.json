@@ -19,22 +19,483 @@
             "type": "mermaid",
             "response": {
               "accepts": "json",
-              "description": "The Mermaid diagram text as a JSON string, or as {\"diagram\": \"<text>\"}. The endpoint gets theme=dark or theme=light."
+              "description": "The Mermaid diagram text as a JSON string, or as {\"diagram\": \"<text>\"}, which may also hold the options of data.mermaid for this answer. The endpoint gets theme=dark or theme=light."
+            },
+            "definition": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "flowchart": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Options for a flowchart",
+                  "properties": {
+                    "wrappingWidth": {
+                      "type": "number",
+                      "minimum": 50,
+                      "maximum": 1000,
+                      "description": "The width at which a node's label wraps, in pixels. Mermaid's default is 120."
+                    },
+                    "diagramPadding": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 200,
+                      "description": "The space around the diagram, in pixels. Mermaid's default is 8."
+                    }
+                  }
+                },
+                "sequence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Options for a sequenceDiagram",
+                  "properties": {
+                    "showSequenceNumbers": {
+                      "type": "boolean",
+                      "description": "Number every message."
+                    },
+                    "mirrorActors": {
+                      "type": "boolean",
+                      "description": "Repeat the participants below the diagram. Mermaid's default is true."
+                    },
+                    "hideUnusedParticipants": {
+                      "type": "boolean",
+                      "description": "Leave out participants that send and receive no message."
+                    },
+                    "messageAlign": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "center",
+                        "right"
+                      ],
+                      "description": "Where a message's text sits along its arrow. Mermaid's default is center."
+                    },
+                    "rightAngles": {
+                      "type": "boolean",
+                      "description": "Draw a message a participant sends to itself as a right-angled loop."
+                    }
+                  }
+                },
+                "gantt": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Options for a gantt chart",
+                  "properties": {
+                    "axisFormat": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "pattern": "^[%A-Za-z0-9 .,:/_-]+$",
+                      "description": "The date format of the axis, in d3-time-format, such as %Y-%m-%d or %b %d. Mermaid's default is %Y-%m-%d."
+                    },
+                    "tickInterval": {
+                      "type": "string",
+                      "maxLength": 16,
+                      "pattern": "^[1-9][0-9]{0,3}(millisecond|second|minute|hour|day|week|month)$",
+                      "description": "The step between ticks on the axis, such as 1week or 2day."
+                    },
+                    "topAxis": {
+                      "type": "boolean",
+                      "description": "Draw the date axis at the top as well as at the bottom."
+                    },
+                    "displayMode": {
+                      "type": "string",
+                      "enum": [
+                        "",
+                        "compact"
+                      ],
+                      "description": "compact puts the tasks of a section on one row when they do not overlap."
+                    },
+                    "weekday": {
+                      "type": "string",
+                      "enum": [
+                        "monday",
+                        "tuesday",
+                        "wednesday",
+                        "thursday",
+                        "friday",
+                        "saturday",
+                        "sunday"
+                      ],
+                      "description": "The first day of the week, for a weekly tick interval. Mermaid's default is sunday."
+                    }
+                  }
+                },
+                "gitGraph": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Options for a gitGraph",
+                  "properties": {
+                    "showBranches": {
+                      "type": "boolean",
+                      "description": "Draw the branch names and lines. Mermaid's default is true."
+                    },
+                    "showCommitLabel": {
+                      "type": "boolean",
+                      "description": "Draw each commit's id. Mermaid's default is true."
+                    },
+                    "rotateCommitLabel": {
+                      "type": "boolean",
+                      "description": "Turn the commit labels so long ones do not overlap. Mermaid's default is true."
+                    },
+                    "mainBranchName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "description": "The name of the first branch. Mermaid's default is main."
+                    },
+                    "parallelCommits": {
+                      "type": "boolean",
+                      "description": "Draw commits made at the same time side by side."
+                    }
+                  }
+                },
+                "class": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Options for a classDiagram",
+                  "properties": {
+                    "hideEmptyMembersBox": {
+                      "type": "boolean",
+                      "description": "Draw a class with no members as a box with its name only."
+                    }
+                  }
+                },
+                "mindmap": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Options for a mindmap",
+                  "properties": {
+                    "colorBy": {
+                      "type": "string",
+                      "enum": [
+                        "branch",
+                        "depth"
+                      ],
+                      "description": "Give each branch its own colour, or each level. Mermaid's default is branch."
+                    },
+                    "maxNodeWidth": {
+                      "type": "number",
+                      "minimum": 50,
+                      "maximum": 1000,
+                      "description": "The width at which a node's text wraps, in pixels. Mermaid's default is 200."
+                    }
+                  }
+                },
+                "timeline": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Options for a timeline",
+                  "properties": {
+                    "disableMulticolor": {
+                      "type": "boolean",
+                      "description": "Draw every section in the same colour."
+                    }
+                  }
+                },
+                "xyChart": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Options for an xychart",
+                  "properties": {
+                    "chartOrientation": {
+                      "type": "string",
+                      "enum": [
+                        "vertical",
+                        "horizontal"
+                      ],
+                      "description": "Draw the bars upright or on their side. Mermaid's default is vertical."
+                    },
+                    "showDataLabel": {
+                      "type": "boolean",
+                      "description": "Write each bar's value on it."
+                    },
+                    "showLegend": {
+                      "type": "boolean",
+                      "description": "Draw the legend. Mermaid's default is true."
+                    }
+                  }
+                }
+              }
             }
           }
         ],
         "artifact": {
-          "description": "A diagram drawn from Mermaid text: a flowchart, sequence, class, state, entity-relationship, Gantt, pie, mindmap, timeline or git graph. Use it when a process, structure or schedule reads better as a picture.",
+          "description": "A diagram drawn from Mermaid text: a flowchart, sequence, class, state, entity-relationship, Gantt, pie, mindmap, timeline or git graph, with options for each type. Use it when a process, structure or schedule reads better as a picture.",
           "data": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["diagram"],
+            "required": [
+              "diagram"
+            ],
             "properties": {
-              "diagram": { "type": "string", "maxLength": 20000 }
+              "diagram": {
+                "type": "string",
+                "maxLength": 20000
+              },
+              "flowchart": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Options for a flowchart",
+                "properties": {
+                  "wrappingWidth": {
+                    "type": "number",
+                    "minimum": 50,
+                    "maximum": 1000,
+                    "description": "The width at which a node's label wraps, in pixels. Mermaid's default is 120."
+                  },
+                  "diagramPadding": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 200,
+                    "description": "The space around the diagram, in pixels. Mermaid's default is 8."
+                  }
+                }
+              },
+              "sequence": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Options for a sequenceDiagram",
+                "properties": {
+                  "showSequenceNumbers": {
+                    "type": "boolean",
+                    "description": "Number every message."
+                  },
+                  "mirrorActors": {
+                    "type": "boolean",
+                    "description": "Repeat the participants below the diagram. Mermaid's default is true."
+                  },
+                  "hideUnusedParticipants": {
+                    "type": "boolean",
+                    "description": "Leave out participants that send and receive no message."
+                  },
+                  "messageAlign": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "center",
+                      "right"
+                    ],
+                    "description": "Where a message's text sits along its arrow. Mermaid's default is center."
+                  },
+                  "rightAngles": {
+                    "type": "boolean",
+                    "description": "Draw a message a participant sends to itself as a right-angled loop."
+                  }
+                }
+              },
+              "gantt": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Options for a gantt chart",
+                "properties": {
+                  "axisFormat": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^[%A-Za-z0-9 .,:/_-]+$",
+                    "description": "The date format of the axis, in d3-time-format, such as %Y-%m-%d or %b %d. Mermaid's default is %Y-%m-%d."
+                  },
+                  "tickInterval": {
+                    "type": "string",
+                    "maxLength": 16,
+                    "pattern": "^[1-9][0-9]{0,3}(millisecond|second|minute|hour|day|week|month)$",
+                    "description": "The step between ticks on the axis, such as 1week or 2day."
+                  },
+                  "topAxis": {
+                    "type": "boolean",
+                    "description": "Draw the date axis at the top as well as at the bottom."
+                  },
+                  "displayMode": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "compact"
+                    ],
+                    "description": "compact puts the tasks of a section on one row when they do not overlap."
+                  },
+                  "weekday": {
+                    "type": "string",
+                    "enum": [
+                      "monday",
+                      "tuesday",
+                      "wednesday",
+                      "thursday",
+                      "friday",
+                      "saturday",
+                      "sunday"
+                    ],
+                    "description": "The first day of the week, for a weekly tick interval. Mermaid's default is sunday."
+                  }
+                }
+              },
+              "gitGraph": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Options for a gitGraph",
+                "properties": {
+                  "showBranches": {
+                    "type": "boolean",
+                    "description": "Draw the branch names and lines. Mermaid's default is true."
+                  },
+                  "showCommitLabel": {
+                    "type": "boolean",
+                    "description": "Draw each commit's id. Mermaid's default is true."
+                  },
+                  "rotateCommitLabel": {
+                    "type": "boolean",
+                    "description": "Turn the commit labels so long ones do not overlap. Mermaid's default is true."
+                  },
+                  "mainBranchName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "description": "The name of the first branch. Mermaid's default is main."
+                  },
+                  "parallelCommits": {
+                    "type": "boolean",
+                    "description": "Draw commits made at the same time side by side."
+                  }
+                }
+              },
+              "class": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Options for a classDiagram",
+                "properties": {
+                  "hideEmptyMembersBox": {
+                    "type": "boolean",
+                    "description": "Draw a class with no members as a box with its name only."
+                  }
+                }
+              },
+              "mindmap": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Options for a mindmap",
+                "properties": {
+                  "colorBy": {
+                    "type": "string",
+                    "enum": [
+                      "branch",
+                      "depth"
+                    ],
+                    "description": "Give each branch its own colour, or each level. Mermaid's default is branch."
+                  },
+                  "maxNodeWidth": {
+                    "type": "number",
+                    "minimum": 50,
+                    "maximum": 1000,
+                    "description": "The width at which a node's text wraps, in pixels. Mermaid's default is 200."
+                  }
+                }
+              },
+              "timeline": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Options for a timeline",
+                "properties": {
+                  "disableMulticolor": {
+                    "type": "boolean",
+                    "description": "Draw every section in the same colour."
+                  }
+                }
+              },
+              "xyChart": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Options for an xychart",
+                "properties": {
+                  "chartOrientation": {
+                    "type": "string",
+                    "enum": [
+                      "vertical",
+                      "horizontal"
+                    ],
+                    "description": "Draw the bars upright or on their side. Mermaid's default is vertical."
+                  },
+                  "showDataLabel": {
+                    "type": "boolean",
+                    "description": "Write each bar's value on it."
+                  },
+                  "showLegend": {
+                    "type": "boolean",
+                    "description": "Draw the legend. Mermaid's default is true."
+                  }
+                }
+              }
             }
           }
         },
         "permissions": ["core:data:read", "core:export:provide", "core:copilot:context", "core:ui:open-link"],
+        "settings": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "diagram": {
+                "type": "string",
+                "maxLength": 20000,
+                "title": "Diagram",
+                "description": "Mermaid text drawn instead of the endpoint's or the card's diagram. The AI agent reads and sets it. Empty means the diagram from the data."
+              },
+              "look": {
+                "type": "string",
+                "enum": [
+                  "classic",
+                  "handDrawn",
+                  "neo"
+                ],
+                "title": "Look",
+                "description": "How shapes and lines are drawn. Unset is classic."
+              },
+              "curve": {
+                "type": "string",
+                "enum": [
+                  "basis",
+                  "bumpX",
+                  "bumpY",
+                  "cardinal",
+                  "catmullRom",
+                  "linear",
+                  "monotoneX",
+                  "monotoneY",
+                  "natural",
+                  "step",
+                  "stepAfter",
+                  "stepBefore",
+                  "rounded"
+                ],
+                "title": "Edge curve",
+                "description": "The shape of the lines between the nodes of a flowchart. Unset is basis."
+              },
+              "fontSize": {
+                "type": "number",
+                "minimum": 8,
+                "maximum": 32,
+                "title": "Font size",
+                "description": "The size of the text, in pixels. Unset is 14."
+              },
+              "wrap": {
+                "type": "boolean",
+                "title": "Wrap text",
+                "description": "Wrap long messages, notes and names in a sequence diagram onto more lines."
+              },
+              "nodeSpacing": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 300,
+                "title": "Node spacing",
+                "description": "The space between nodes side by side, in pixels, in flowchart, class, state and entity-relationship diagrams."
+              },
+              "rankSpacing": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 300,
+                "title": "Rank spacing",
+                "description": "The space between one level of nodes and the next, in pixels, in the same diagrams."
+              }
+            }
+          },
+          "defaults": {}
+        },
         "grid": { "w": 20, "h": 14, "minW": 8, "minH": 6 }
       }
     ],

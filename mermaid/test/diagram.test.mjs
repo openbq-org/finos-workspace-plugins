@@ -1,7 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_EDGES, MAX_SCALE, MAX_SOURCE, MIN_SCALE, SECURE_KEYS, TOKENS, boxOf, configFor, exportSize, fit, modeOf, sourceOf, zoomAt } from "../src/diagram.js";
+import {
+  MAX_EDGES,
+  MAX_SCALE,
+  MAX_SOURCE,
+  MIN_SCALE,
+  SECURE_KEYS,
+  TOKENS,
+  boxOf,
+  configFor,
+  exportSize,
+  fit,
+  modeOf,
+  optionsOf,
+  settingsOf,
+  sourceFor,
+  sourceOf,
+  zoomAt,
+} from "../src/diagram.js";
 
 test("the diagram is a string or the diagram key of an object", () => {
   assert.equal(sourceOf("flowchart TD\n  A --> B"), "flowchart TD\n  A --> B");
@@ -130,4 +147,96 @@ test("a diagram's own directives cannot change the keys that decide what it may 
   for (const key of ["securityLevel", "secure", "htmlLabels", "themeCSS", "themeVariables", "fontFamily", "layout", "maxTextSize", "maxEdges", "startOnLoad"]) {
     assert.ok(SECURE_KEYS.includes(key), key);
   }
+});
+
+test("the diagram setting is drawn instead of the data, and an empty one leaves the data", () => {
+  const data = { diagram: "flowchart LR\n  A --> B" };
+  assert.equal(sourceFor(data, { diagram: "```mermaid\nsequenceDiagram\n  A->>B: hi\n```" }), "sequenceDiagram\n  A->>B: hi");
+  assert.equal(sourceFor(data, { diagram: "  \n" }), "flowchart LR\n  A --> B");
+  assert.equal(sourceFor(data, {}), "flowchart LR\n  A --> B");
+  assert.equal(sourceFor(data, undefined), "flowchart LR\n  A --> B");
+});
+
+test("the options are read from the definition and the data, and the data's win key by key", () => {
+  const definition = { sequence: { showSequenceNumbers: true, mirrorActors: false }, gantt: { weekday: "monday" } };
+  const data = { diagram: "sequenceDiagram", sequence: { mirrorActors: true }, xyChart: { chartOrientation: "horizontal" } };
+  assert.deepEqual(optionsOf(definition, data), {
+    sequence: { showSequenceNumbers: true, mirrorActors: true },
+    gantt: { weekday: "monday" },
+    xyChart: { chartOrientation: "horizontal" },
+  });
+});
+
+test("an option outside the schema is dropped, and the rest of its section is kept", () => {
+  const options = optionsOf(
+    {
+      sequence: { showSequenceNumbers: "yes", messageAlign: "left", wrap: true },
+      gantt: { axisFormat: "%Y-%m-%d<script>", tickInterval: "1week" },
+      gitGraph: { mainBranchName: "", parallelCommits: true },
+      mindmap: { maxNodeWidth: 5000, colorBy: "depth" },
+      flowchart: { wrappingWidth: Number.NaN, diagramPadding: 16 },
+      securityLevel: "loose",
+      htmlLabels: true,
+      themeCSS: "* { display: none }",
+      xyChart: [true],
+      timeline: null,
+      er: { layoutDirection: "LR" },
+    },
+    "flowchart LR\n  A --> B",
+  );
+  assert.deepEqual(options, {
+    sequence: { messageAlign: "left" },
+    gantt: { tickInterval: "1week" },
+    gitGraph: { parallelCommits: true },
+    mindmap: { colorBy: "depth" },
+    flowchart: { diagramPadding: 16 },
+  });
+});
+
+test("options inherited from a prototype are not read", () => {
+  const sneaky = Object.create({ sequence: { showSequenceNumbers: true } });
+  assert.deepEqual(optionsOf(sneaky, JSON.parse('{"__proto__": {"xyChart": {"showLegend": false}}}')), {});
+  assert.equal({}.xyChart, undefined);
+});
+
+test("a setting outside its schema is dropped", () => {
+  assert.deepEqual(
+    settingsOf({ look: "sketchy", curve: "linear", fontSize: 4, nodeSpacing: 40, rankSpacing: "60", wrap: true, theme: "dark", diagram: 7 }),
+    { curve: "linear", nodeSpacing: 40, wrap: true },
+  );
+  assert.deepEqual(settingsOf({ diagram: "x".repeat(20_001) }), {});
+  assert.deepEqual(settingsOf(undefined), {});
+});
+
+test("the options and the settings reach Mermaid's configuration", () => {
+  const options = { sequence: { showSequenceNumbers: true }, flowchart: { wrappingWidth: 200 } };
+  const settings = { look: "handDrawn", curve: "step", fontSize: 18, wrap: true, nodeSpacing: 30, rankSpacing: 70 };
+  const config = configFor({ mode: "dark" }, stylesheet({ "--mm-font-size": "14px" }), options, settings);
+  assert.equal(config.look, "handDrawn");
+  assert.equal(config.fontSize, 18);
+  assert.equal(config.themeVariables.fontSize, "18px");
+  assert.equal(config.wrap, true);
+  assert.deepEqual(config.sequence, { showSequenceNumbers: true, wrap: true });
+  assert.deepEqual(config.flowchart, { wrappingWidth: 200, curve: "step", nodeSpacing: 30, rankSpacing: 70 });
+  for (const name of ["class", "state", "er"]) assert.deepEqual(config[name], { nodeSpacing: 30, rankSpacing: 70 }, name);
+  assert.equal(options.flowchart.curve, undefined);
+});
+
+test("with no options or settings the configuration is what it was", () => {
+  assert.deepEqual(configFor({ mode: "dark" }, stylesheet(), {}, {}), configFor({ mode: "dark" }, stylesheet()));
+  assert.equal(configFor({ mode: "dark" }, stylesheet({ "--mm-font-size": "14px" })).themeVariables.fontSize, "14px");
+});
+
+test("the keys that decide what a diagram may do stay as the plugin sets them", () => {
+  const config = configFor(
+    { mode: "dark" },
+    stylesheet(),
+    { securityLevel: "loose", htmlLabels: true, layout: "elk", theme: "dark" },
+    { securityLevel: "loose", htmlLabels: true, layout: "elk", theme: "dark" },
+  );
+  assert.equal(config.securityLevel, "strict");
+  assert.equal(config.htmlLabels, false);
+  assert.equal(config.layout, "dagre");
+  assert.equal(config.theme, "base");
+  assert.equal(config.secure, SECURE_KEYS);
 });

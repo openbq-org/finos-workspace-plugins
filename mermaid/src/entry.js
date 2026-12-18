@@ -2,7 +2,22 @@ import DOMPurify from "dompurify";
 import mermaid from "mermaid";
 import { parsePie, pieSvg } from "./pie.js";
 import { isSafeLink, makeSanitizer } from "./sanitize.js";
-import { MAX_SOURCE, RENDER_TIMEOUT_MS, SERIES, TOKENS, boxOf, configFor, exportSize, fit, modeOf, sourceOf, zoomAt } from "./diagram.js";
+import {
+  MAX_SOURCE,
+  RENDER_TIMEOUT_MS,
+  SERIES,
+  TOKENS,
+  boxOf,
+  configFor,
+  exportSize,
+  fit,
+  modeOf,
+  optionsOf,
+  settingsOf,
+  sourceFor,
+  sourceOf,
+  zoomAt,
+} from "./diagram.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MAX_MESSAGE = 2000;
@@ -61,7 +76,8 @@ async function png(svg, box) {
 
 export default {
   initialize({ model }) {
-    const source = () => sourceOf(model.get("data"));
+    const settings = () => settingsOf(model.get("config"));
+    const source = () => sourceFor(model.get("data"), settings());
     return {
       async exportOptions() {
         const options = [];
@@ -82,7 +98,16 @@ export default {
       async copilotContext() {
         const text = source();
         if (!text) return null;
-        return { type: drawn?.type ?? null, source: text, ...(failure ? { error: failure } : {}) };
+        const { diagram, ...picked } = settings();
+        const options = optionsOf(model.get("definition"), model.get("data"));
+        return {
+          type: drawn?.type ?? null,
+          source: text,
+          ...(sourceOf(diagram) ? { sourceFrom: "setting" } : {}),
+          ...(Object.keys(picked).length ? { settings: picked } : {}),
+          ...(Object.keys(options).length ? { options } : {}),
+          ...(failure ? { error: failure } : {}),
+        };
       },
     };
   },
@@ -177,7 +202,9 @@ export default {
       pending = !el.clientWidth || !el.clientHeight;
       if (pending) return;
       const turn = ++latest;
-      const source = sourceOf(model.get("data"));
+      const data = model.get("data");
+      const settings = settingsOf(model.get("config"));
+      const source = sourceFor(data, settings);
       if (!source) {
         failure = null;
         clear("The endpoint did not return a Mermaid diagram.");
@@ -199,7 +226,7 @@ export default {
           return;
         }
         stage.classList.remove("is-static");
-        mermaid.initialize(configFor(theme, read));
+        mermaid.initialize(configFor(theme, read, optionsOf(model.get("definition"), data), settings));
         const { svg, diagramType } = await withDeadline(mermaid.render(`mermaid-${++counter}`, source), RENDER_TIMEOUT_MS);
         if (turn !== latest || signal.aborted) return;
         canvas.replaceChildren(sanitize(svg));
@@ -222,8 +249,8 @@ export default {
       }
     };
 
-    model.on("change:data", draw);
-    model.on("change:theme", draw);
+    const TRAITS = ["data", "theme", "config", "definition"];
+    for (const trait of TRAITS) model.on(`change:${trait}`, draw);
     draw();
 
     const resize = new ResizeObserver(() => {
@@ -288,8 +315,7 @@ export default {
 
     signal.addEventListener("abort", () => {
       resize.disconnect();
-      model.off("change:data", draw);
-      model.off("change:theme", draw);
+      for (const trait of TRAITS) model.off(`change:${trait}`, draw);
       drawn = null;
       failure = null;
     });
