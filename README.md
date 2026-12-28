@@ -110,9 +110,6 @@ node scripts/new-plugin.mjs <id> --name "<Name>" --type <widget type> --descript
 
 Use the Node version in [`.nvmrc`](.nvmrc), the one CI uses (`nvm use` or `fnm use`).
 
-[Put a plugin on a Workspace](PLUGINS.md#put-a-plugin-on-a-workspace) covers placing a built
-package in a Workspace's plugins directory, approving it, and giving it to people.
-
 New to plugins? Start with
 [Build a plugin](https://workspace.finos.org/tutorials/plugins/build-a-plugin) in the Workspace docs.
 
